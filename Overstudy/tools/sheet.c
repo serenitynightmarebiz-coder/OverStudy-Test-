@@ -100,8 +100,23 @@ int main(int argc, char **argv) {
         float r = Vector3Distance(bb.min, bb.max) * 0.5f;
         if (r <= 0.0f) r = 1.0f;
         float dist = r * 3.0f;
+        // Per-model framing (the default) is right for props. A CAST needs the
+        // opposite: one fixed distance for everyone, so a 1.18 m child is
+        // visibly shorter than a 1.80 m adult instead of being magnified to the
+        // same size. SHEET_CY/SHEET_DIST set that, SHEET_HEAD crops to the head
+        // (faces are 2 px at full-body scale and cannot be judged there).
+        const char* sdist = getenv("SHEET_DIST");
+        const char* scy   = getenv("SHEET_CY");
+        const char* sfront = getenv("SHEET_FRONT");
+        if (sdist) dist = (float)atof(sdist);
+        if (scy) { c.x = 0; c.z = 0; c.y = (float)atof(scy); }
+        // SHEET_HEAD crops to the head at a fixed radius measured from each
+        // model's own top, so a child's face is framed like an adult's.
+        if (getenv("SHEET_HEAD")) { c.x = 0; c.z = 0; c.y = bb.max.y - 0.085f; dist = 0.42f; }
         Camera3D cam = { 0 };
         cam.position = (Vector3){ c.x + dist * 0.62f, c.y + dist * 0.52f, c.z + dist * 0.70f };
+        if (sfront)   // front-on, eye level: for faces and silhouette symmetry
+            cam.position = (Vector3){ c.x, c.y + dist * 0.04f, c.z + dist };
         cam.target = c;
         cam.up = (Vector3){ 0, 1, 0 };
         cam.fovy = 34.0f;
@@ -112,9 +127,10 @@ int main(int argc, char **argv) {
         BeginTextureMode(cellrt);
         ClearBackground((Color){ 240, 237, 228, 255 });
         BeginMode3D(cam);
+        // Model.meshMaterial maps a mesh to its material slot; Mesh itself has
+        // no materialIndex in this raylib build.
         for (int mi = 0; mi < m.meshCount; mi++)
-            DrawMesh(m.meshes[mi], m.materials[m.meshes[mi].materialIndex],
-                     MatrixIdentity());
+            DrawMesh(m.meshes[mi], m.materials[m.meshMaterial[mi]], MatrixIdentity());
         EndMode3D();
         DrawLine(6, cell - 22, cell - 6, cell - 22, (Color){ 206, 201, 190, 255 });
         EndTextureMode();

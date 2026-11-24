@@ -678,99 +678,164 @@ function person(m, o) {
   const shirt = m.mat('shirt', ...o.shirt);
   const pants = m.mat('pants', ...o.pants);
   const hair = m.mat('hair', ...(o.hair || o.shirt));
-  const h = 1.0;
-  const hr = 0.077 * h;                 // head height 1/6 of the body
-  const headY = h - hr * 0.62;          // top of head sits at h
-  const shoulderY = 0.80 * h;
-  // The reference character carries 866 tris over 5 materials; ours was 17 whole
-  // boxes at ~204. Sub-parts (brow, nose, ears, cuffs, knees, toe caps, hair
-  // strands) bring the same silhouette up to the 500-3000 band the psx skill
-  // specifies for a character, without changing proportions: every added box
-  // sits INSIDE or flush with a mass that already existed.
-  // head: box with narrower jaw and rounded top/back
-  m.taper(0, headY - hr * 0.78, headY + hr * 0.50, hr * 1.16, hr * 1.16,
-          hr * 1.54, hr * 1.44, skin);                                   // jaw -> skull
-  m.taper(0, headY + hr * 0.50, headY + hr * 0.74, hr * 1.54, hr * 1.44,
-          hr * 1.04, hr * 1.02, skin);                                    // chamfered crown
-  m.cbox(0, headY + hr * 0.16, hr * 0.66, hr * 1.30, hr * 0.14, hr * 0.20, skin);  // brow
-  // face: two eye marks and a mouth, inset flush into the front plane. This is
-  // the whole face at PS1 resolution and it is what stops the head reading as a
-  // cube - the reference cast has no more than this either.
   const face = m.mat('face', 38, 32, 30);
-  for (const sx of [-1, 1]) {
-    m.cbox(sx * hr * 0.30, headY + hr * 0.14, hr * 0.60, hr * 0.20, hr * 0.13, hr * 0.06, face);
-    m.cbox(sx * hr * 0.30, headY + hr * 0.23, hr * 0.60, hr * 0.24, hr * 0.05, hr * 0.05, face);  // lid
-  }
-  m.cbox(0, headY - hr * 0.30, hr * 0.58, hr * 0.34, hr * 0.07, hr * 0.05, face);   // mouth
-  m.cbox(0, headY - hr * 0.06, hr * 0.74, hr * 0.26, hr * 0.30, hr * 0.16, skin);  // nose
+  const glass = m.mat('glass', 70, 66, 62);
+  const h = 1.0;
+  const hr = 0.077 * h;
+  // WHO THIS IS. Sex and build move the silhouette, not just the colours: one
+  // body recoloured 21 times is exactly why a crowd read as clones.
+  const female = o.sex === 'f';
+  const bulk = o.build || 1.0;                      // overall mass
+  const sw = (o.shoulders || 1.0) * (female ? 0.88 : 1.0);
+  const ww = (o.waist || 1.0) * (female ? 0.86 : 1.0);
+  const hw = (o.hips || 1.0) * (female ? 1.12 : 1.0);
+  const lw = (o.limbs || 1.0) * (female ? 0.90 : 1.0);
+  const hd = o.heads || 1.0;                        // head size
+  // Torso length and a hunched shoulder drop: second-order proportions that
+  // individually you would never name, but across 70 bodies they stop every
+  // figure tracing the same vertical line.
+  const tl = o.torso || 1.0;
+  const headY = h - hr * 0.62 - (o.stoop ? hr * 0.55 : 0);
+  const shoulderY = 0.80 * h * tl - (o.stoop ? hr * 0.42 : 0);
+
+  // ---- head: jaw -> crown taper with a chamfered top
+  m.taper(0, headY - hr * 0.78, headY + hr * 0.50, hr * 1.16 * hd, hr * 1.16 * hd,
+          hr * 1.54 * hd, hr * 1.44 * hd, skin);
+  m.taper(0, headY + hr * 0.50, headY + hr * 0.74, hr * 1.54 * hd, hr * 1.44 * hd,
+          hr * 1.04 * hd, hr * 1.02 * hd, skin);
+  m.cbox(0, headY + hr * 0.16 * hd, hr * 0.66 * hd, hr * 1.30 * hd, hr * 0.14 * hd,
+         hr * 0.20 * hd, skin);                                            // brow
+  m.cbox(0, headY - hr * 0.06 * hd, hr * 0.74 * hd, hr * 0.26 * hd, hr * 0.30 * hd,
+         hr * 0.16 * hd, skin);                                            // nose
   for (const sx of [-1, 1])
-    m.cbox(sx * hr * 0.78, headY + hr * 0.04, -hr * 0.06, hr * 0.14, hr * 0.34, hr * 0.30, skin);  // ear
-  // hair: cap over the top and back, uneven like the reference silhouette
-  m.taper(0, headY + hr * 0.30, headY + hr * 0.94, hr * 1.64, hr * 1.54,
-          hr * 1.10, hr * 1.04, hair, 0, -hr * 0.10, -hr * 0.10);
-  m.cbox(0, headY + hr * 0.10, -hr * 0.62, hr * 1.52, hr * 0.85, hr * 0.42, hair);
-  m.taper(0, headY + hr * 0.30, headY + hr * 0.50, hr * 1.54, hr * 0.24,
-          hr * 1.24, hr * 0.18, hair, 0, hr * 0.62, hr * 0.60);              // fringe
-  for (const sx of [-1, 1])
-    m.cbox(sx * hr * 0.52, headY + hr * 0.18, -hr * 0.60, hr * 0.20, hr * 0.60, hr * 0.30, hair);
-  // short neck
-  m.cbox(0, shoulderY + hr * 0.42, 0, hr * 0.62, hr * 0.62, hr * 0.62, skin);
-  // torso: broad and straight, split into chest and abdomen so the surface breaks
-  m.taper(0, 0.520 * h, shoulderY + h * 0.030, hr * 2.58, hr * 1.70,
-          hr * 3.22, hr * 2.04, shirt);                                   // waist -> shoulders
-  m.cbox(0, shoulderY + h * 0.052, 0, hr * 1.34, h * 0.028, hr * 1.12, shirt);  // collar
-  m.cbox(0, 0.545 * h, 0, hr * 2.62, h * 0.030, hr * 1.74, pants);               // belt
-  // arms: the sleeve IS the upper arm and it overlaps the torso, so there is no
-  // seam to see through. The old build put bare skin against the chest wall with
-  // a detached shirt band floating at the shoulder and a lone cuff ring on the
-  // forearm; both read as clothing coming off the body in capture.
+    m.cbox(sx * hr * 0.78 * hd, headY + hr * 0.04 * hd, -hr * 0.06 * hd,
+           hr * 0.14 * hd, hr * 0.34 * hd, hr * 0.30 * hd, skin);          // ear
+  // face: eyes, lids, mouth. At PS1 resolution this is the whole face and it is
+  // what stops a head reading as a block.
+  const eyeY = headY + (o.eyesUp ? hr * 0.20 : hr * 0.14) * hd;
   for (const sx of [-1, 1]) {
-    // The arm is four segments, not one slab: a wedge into the shoulder, an upper
-    // arm that narrows to the elbow, a forearm that angles forward as it tapers
-    // to the wrist, and a palm with a thumb instead of a mitten. One long box
-    // with a blocky end was the loudest remaining "stacked cubes" tell.
-    m.taper(sx * hr * 1.72, 0.700 * h, 0.770 * h, hr * 1.18, hr * 1.14,
-            hr * 1.40, hr * 1.74, shirt, sx * hr * 1.70);                  // shoulder cap
-    m.taper(sx * hr * 1.84, 0.588 * h, 0.706 * h, hr * 0.78, hr * 0.84,
-            hr * 1.10, hr * 1.18, shirt, sx * hr * 1.78);                  // upper arm
-    m.taper(sx * hr * 1.88, 0.552 * h, 0.592 * h, hr * 0.64, hr * 0.70,
-            hr * 0.78, hr * 0.82, skin, sx * hr * 1.88);                   // elbow
-    m.taper(sx * hr * 1.90, 0.438 * h, 0.558 * h, hr * 0.48, hr * 0.58,
-            hr * 0.70, hr * 0.76, skin, sx * hr * 1.88, hr * 0.05, 0.0);   // forearm -> wrist
-    m.cbox(sx * hr * 1.91, 0.416 * h, hr * 0.04, hr * 0.52, h * 0.042, hr * 0.60, skin);  // palm
-    m.cbox(sx * hr * 1.70, 0.428 * h, hr * 0.09, hr * 0.15, h * 0.034, hr * 0.20, skin);  // thumb
+    m.cbox(sx * hr * 0.30 * hd, eyeY, hr * 0.60 * hd, hr * 0.28, hr * 0.17, hr * 0.06, face);
+    m.cbox(sx * hr * 0.30 * hd, eyeY + hr * 0.13, hr * 0.60 * hd, hr * 0.34, hr * 0.06, hr * 0.05, face);
   }
-  // hips: without this the trousers start narrower than the shirt hem and the
-  // waist shows background through the gap.
-  m.taper(0, 0.498 * h, 0.560 * h, hr * 2.44, hr * 1.64, hr * 2.72, hr * 1.82, pants);
-  // legs: narrow, held close together; thigh and shin separated by a knee band
+  m.cbox(0, headY - hr * 0.30 * hd, hr * 0.58 * hd, hr * 0.40, hr * 0.08, hr * 0.05, face);
+  if (o.glasses) {
+    for (const sx of [-1, 1])
+      m.cbox(sx * hr * 0.30 * hd, eyeY, hr * 0.63 * hd, hr * 0.34, hr * 0.24, hr * 0.02, glass);
+    m.cbox(0, eyeY, hr * 0.63 * hd, hr * 0.12, hr * 0.05, hr * 0.02, glass);   // bridge
+  }
+  if (o.beard) {
+    m.taper(0, headY - hr * 0.74, headY - hr * 0.14, hr * 0.92, hr * 1.04,
+            hr * 1.16, hr * 1.22, hair);                                    // beard
+  }
+
+  // ---- hair. Style is a silhouette switch, not a colour.
+  const hs = o.hairStyle || 'short';
+  if (hs !== 'bald') {
+    m.taper(0, headY + hr * 0.30, headY + hr * 0.94, hr * 1.64 * hd, hr * 1.54 * hd,
+            hr * 1.10 * hd, hr * 1.04 * hd, hair, 0, -hr * 0.10, -hr * 0.10);
+    m.cbox(0, headY + hr * 0.10, -hr * 0.62, hr * 1.52 * hd, hr * 0.85 * hd, hr * 0.42, hair);
+    m.taper(0, headY + hr * 0.30, headY + hr * 0.50, hr * 1.54 * hd, hr * 0.24,
+            hr * 1.24 * hd, hr * 0.18, hair, 0, hr * 0.62 * hd, hr * 0.60 * hd);   // fringe
+  }
+  if (hs === 'short' || hs === 'bald') {
+    for (const sx of [-1, 1])
+      m.cbox(sx * hr * 0.52 * hd, headY + hr * 0.18, -hr * 0.60,
+             hr * 0.20, hr * 0.60, hr * 0.30, hair);
+  } else if (hs === 'bob') {
+    for (const sx of [-1, 1])
+      m.taper(sx * hr * 0.80 * hd, headY - hr * 0.55, headY + hr * 0.45,
+              hr * 0.18, hr * 1.30, hr * 0.24, hr * 1.44, hair, sx * hr * 0.78 * hd,
+              -hr * 0.10, -hr * 0.10);
+  } else if (hs === 'long') {
+    for (const sx of [-1, 1])
+      m.taper(sx * hr * 0.80 * hd, shoulderY - hr * 0.30, headY + hr * 0.45,
+              hr * 0.20, hr * 1.10, hr * 0.26, hr * 1.44, hair, sx * hr * 0.78 * hd,
+              -hr * 0.30, -hr * 0.10);
+    m.taper(0, shoulderY - hr * 0.50, headY + hr * 0.30, hr * 1.30, hr * 0.30,
+            hr * 1.44, hr * 0.34, hair, 0, -hr * 0.62, -hr * 0.60);         // back panel
+  } else if (hs === 'bun') {
+    m.cbox(0, headY + hr * 0.52, -hr * 0.78, hr * 0.72, hr * 0.58, hr * 0.52, hair);
+  } else if (hs === 'ponytail') {
+    m.taper(0, headY - hr * 0.55, headY + hr * 0.60, hr * 0.30, hr * 0.30,
+            hr * 0.46, hr * 0.42, hair, 0, -hr * 0.78, -hr * 0.72);
+  }
+
+  // ---- neck and torso
+  // The neck spans shoulder->jaw instead of being a fixed stub: torso length and
+  // the hunched drop both move the shoulders, and a fixed stub left a visible
+  // gap of background between head and body on the short-torso builds.
+  m.taper(0, shoulderY + hr * 0.05, headY - hr * 0.34, hr * 0.64 * bulk, hr * 0.62,
+          hr * 0.52 * bulk, hr * 0.52, skin);
+  const lean = o.stoop ? hr * 1.45 : 0.0;                                 // forward lean
+  m.taper(0, 0.520 * h, shoulderY + h * 0.030, hr * 2.58 * ww * bulk, hr * 1.70 * bulk,
+          hr * 3.22 * sw * bulk, hr * 2.04 * bulk, shirt, 0, 0, lean);     // waist -> shoulders
+  m.cbox(0, shoulderY + h * 0.052, 0, hr * 1.34, h * 0.028, hr * 1.12 * bulk, shirt);  // collar
+  m.cbox(0, 0.545 * h, 0, hr * 2.62 * ww * bulk, h * 0.030, hr * 1.74 * bulk, pants);  // belt
+  m.taper(0, 0.498 * h, 0.560 * h, hr * 2.44 * hw * bulk, hr * 1.64 * bulk,
+          hr * 2.72 * hw * bulk, hr * 1.82 * bulk, pants);                  // hips
+  if (female) {
+    // a chest break, so the torso is not a single uninflected prism
+    m.taper(0, 0.640 * h, 0.720 * h, hr * 2.62 * ww * bulk, hr * 1.74 * bulk,
+            hr * 2.86 * sw * bulk, hr * 1.90 * bulk, shirt);
+  }
+
+  if (o.dress) {
+    // A skirt is the one female cue that reads at 20 px: it changes the
+    // silhouette instead of relying on a shoulder/hip ratio nobody can see.
+    const sc = o.skirt || [Math.max(0, o.pants[0] - 26), Math.max(0, o.pants[1] - 24),
+                           Math.max(0, o.pants[2] - 20)];
+    m.taper(0, 0.238 * h, 0.556 * h, hr * 3.95 * bulk, hr * 2.55,
+            hr * 2.38 * ww * bulk, hr * 1.76, m.mat('skirt', ...sc));
+  }
+
+  // ---- arms: shoulder cap, upper arm, elbow, wrist-tapered forearm, palm, thumb
+  const aout = o.armsOut ? 1.18 : 1.0;
   for (const sx of [-1, 1]) {
-    m.taper(sx * hr * 0.62, 0.180 * h, 0.545 * h, hr * 0.84, hr * 0.98,
-            hr * 1.10, hr * 1.12, pants);                                  // thigh
-    m.taper(sx * hr * 0.62, 0.048 * h, 0.196 * h, hr * 0.70, hr * 0.90,
-            hr * 0.92, hr * 1.02, pants);                                  // shin
-    m.cbox(sx * hr * 0.61, 0.370 * h, 0, hr * 0.86, h * 0.022, hr * 1.04, pants);
-    m.cbox(sx * hr * 0.61, 0.298 * h, hr * 0.10, hr * 0.66, h * 0.045, hr * 0.16, pants);  // kneepad
-    m.cbox(sx * hr * 0.61, 0.108 * h, 0, hr * 0.78, h * 0.022, hr * 0.96, pants);          // ankle band
+    m.taper(sx * hr * 1.72 * sw * aout, 0.700 * h, 0.770 * h, hr * 1.18 * lw, hr * 1.14 * bulk,
+            hr * 1.40 * sw, hr * 1.74 * bulk, shirt, sx * hr * 1.70 * sw);
+    m.taper(sx * hr * 1.84 * sw, 0.588 * h, 0.706 * h, hr * 0.78 * lw, hr * 0.84 * bulk,
+            hr * 1.10 * lw, hr * 1.18 * bulk, shirt, sx * hr * 1.78 * sw);
+    m.taper(sx * hr * 1.88 * sw, 0.552 * h, 0.592 * h, hr * 0.64 * lw, hr * 0.70,
+            hr * 0.78 * lw, hr * 0.82, skin, sx * hr * 1.88 * sw);
+    m.taper(sx * hr * 1.90 * sw, 0.438 * h, 0.558 * h, hr * 0.48 * lw, hr * 0.58,
+            hr * 0.70 * lw, hr * 0.76, skin, sx * hr * 1.88 * sw, hr * 0.05, 0.0);
+    m.cbox(sx * hr * 1.91 * sw, 0.416 * h, hr * 0.04, hr * 0.52 * lw, h * 0.042,
+           hr * 0.60, skin);                                                // palm
+    m.cbox(sx * hr * 1.70 * sw, 0.428 * h, hr * 0.09, hr * 0.15, h * 0.034, hr * 0.20, skin);
   }
-  // structural breaks rather than facial features: the reference's 224-tri head is
-  // mostly textured detail, and blank faces match every Pikabuu frame on hand.
-  m.cbox(0, 0.588 * h, -hr * 0.98, hr * 2.60, h * 0.10, hr * 0.14, shirt);   // vest seam
+
+  // ---- legs
+  for (const sx of [-1, 1]) {
+    m.taper(sx * hr * 0.62 * hw, 0.180 * h, 0.545 * h, hr * 0.84 * lw, hr * 0.98,
+            hr * 1.10 * lw, hr * 1.12, pants);
+    m.taper(sx * hr * 0.62 * hw, 0.048 * h, 0.196 * h, hr * 0.70 * lw, hr * 0.90,
+            hr * 0.92 * lw, hr * 1.02, pants);
+    m.cbox(sx * hr * 0.61 * hw, 0.370 * h, 0, hr * 0.86 * lw, h * 0.022, hr * 1.04, pants);
+    m.cbox(sx * hr * 0.61 * hw, 0.298 * h, hr * 0.10, hr * 0.66 * lw, h * 0.045, hr * 0.16, pants);
+    m.cbox(sx * hr * 0.61 * hw, 0.108 * h, 0, hr * 0.72 * lw, h * 0.022, hr * 0.90, pants);
+    m.taper(sx * hr * 0.62 * hw, 0.0, 0.058 * h, hr * 1.14 * lw, hr * 2.34,
+            hr * 1.00 * lw, hr * 1.92, pants, sx * hr * 0.62 * hw, hr * 0.44, hr * 0.36);
+    m.cbox(sx * hr * 0.62 * hw, 0.024 * h, hr * 0.78, hr * 1.04 * lw, h * 0.036, hr * 1.12, pants);
+  }
+  // ---- clothing and carried things
+  m.cbox(0, 0.588 * h, -hr * 0.98, hr * 2.60 * ww * bulk, h * 0.10, hr * 0.14, shirt);  // vest seam
   m.cbox(0, shoulderY + hr * 0.10, -hr * 0.72, hr * 1.60, hr * 0.26, hr * 0.22, hair);  // nape
   for (const sx of [-1, 1])
-    m.cbox(sx * hr * 1.90, 0.598 * h, hr * 0.62, hr * 0.72, h * 0.026, hr * 0.20, skin);  // elbow
-  // shoes: broad and flat, longer than the leg, with a toe cap
-  for (const sx of [-1, 1]) {
-    m.taper(sx * hr * 0.62, 0.0, 0.058 * h, hr * 1.14, hr * 2.34,
-            hr * 1.00, hr * 1.92, pants, sx * hr * 0.62, hr * 0.44, hr * 0.36);
-    m.cbox(sx * hr * 0.62, 0.024 * h, hr * 0.78, hr * 1.04, h * 0.036, hr * 1.12, pants);
-  }
-  if (o.apron) m.cbox(0, 0.60 * h, hr * 0.80, hr * 2.90, h * 0.34, hr * 0.34,
+    m.cbox(sx * hr * 1.90 * sw, 0.598 * h, hr * 0.62, hr * 0.72 * lw, h * 0.026, hr * 0.20, skin);
+  if (o.apron) m.cbox(0, 0.60 * h, hr * 0.80, hr * 2.90 * bulk, h * 0.34, hr * 0.34,
                       m.mat('apron', ...o.apron));
-  if (o.hat) m.cbox(0, headY + hr * 1.02, 0, hr * 1.85, hr * 0.30, hr * 1.75,
+  if (o.coat) {   // long coat / lab coat / uniform jacket
+    m.taper(0, 0.330 * h, 0.720 * h, hr * 3.00 * bulk, hr * 2.10,
+            hr * 3.30 * sw * bulk, hr * 2.20, m.mat('coat', ...o.coat));
+  }
+  if (o.hat) m.cbox(0, headY + hr * 1.02, 0, hr * 1.85 * hd, hr * 0.30, hr * 1.75 * hd,
                     m.mat('hat', ...o.hat));
-  if (o.bag) m.cbox(0, 0.62 * h, -hr * 1.45, hr * 2.70, h * 0.28, hr * 0.80,
+  if (o.capBrim) m.cbox(0, headY + hr * 0.92, hr * 0.42, hr * 1.70 * hd, hr * 0.12,
+                        hr * 0.90, m.mat('hat', ...o.hat));
+  if (o.bag) m.cbox(0, 0.62 * h, -hr * 1.45, hr * 2.70 * bulk, h * 0.28, hr * 0.80,
                     m.mat('bag', ...o.bag));
+  if (o.scarf) m.cbox(0, shoulderY - hr * 0.10, 0, hr * 1.90, hr * 0.30, hr * 1.60,
+                      m.mat('scarf', ...o.scarf));
 }
 
 const PEOPLE = {
@@ -797,6 +862,137 @@ const PEOPLE = {
   person_crowd_3:     { shirt: [92, 78, 68], pants: [48, 46, 52], skin: [180, 152, 134], hair: [36, 32, 30] },
   person_crowd_4:     { shirt: [66, 70, 80], pants: [52, 50, 54], skin: [194, 166, 146], hair: [50, 42, 36] },
 };
+
+
+// ---------------------------------------------------------------- the cast
+// name, sex, height (m), hair, shirt, pants, skin, hair colour, extras
+// A crowd is only believable if every person in it is a different body: hips,
+// shoulders, head size, age, hair and clothes all move. 21 recoloured copies of
+// one mesh is what the old table was.
+const CAST = [
+  // ---- female
+  ['person_teacher_f','f',1.64,'bun',      [92,88,102],  [56,54,62],  [198,170,150],[50,42,38]],
+  ['person_nurse','f',1.60,'ponytail',     [196,200,196],[60,62,68],  [196,168,148],[44,38,34],{coat:[204,208,204]}],
+  ['person_mother','f',1.66,'bob',         [118,96,88],  [54,50,50],  [194,166,146],[56,44,38]],
+  ['person_mother_2','f',1.58,'long',      [86,92,110],  [48,46,54],  [188,158,140],[38,32,30],{build:0.95}],
+  ['person_shopkeeper_f','f',1.62,'bob',   [104,88,70],  [58,54,50],  [192,164,144],[46,38,34],{apron:[88,78,66]}],
+  ['person_librarian','f',1.68,'bun',      [84,86,92],   [52,50,56],  [190,162,142],[52,46,42],{glasses:true}],
+  ['person_doctor_f','f',1.66,'short',     [190,196,196],[56,58,64],  [196,168,148],[40,36,32],{coat:[204,208,206]}],
+  ['person_office_f','f',1.60,'bob',       [96,98,108],  [50,48,56],  [188,160,142],[44,38,36]],
+  ['person_cleaner_f','f',1.56,'ponytail', [92,96,92],   [54,54,58],  [194,166,146],[40,34,32],{build:1.06}],
+  ['person_cook_f','f',1.54,'bob',         [196,196,190],[58,56,54],  [192,164,144],[46,40,36],{apron:[186,182,174],hat:[196,196,190]}],
+  ['person_commuter_f','f',1.63,'long',    [70,74,86],   [46,44,52],  [186,158,140],[34,30,28],{scarf:[120,70,62]}],
+  ['person_aunt','f',1.57,'bun',           [110,92,96],  [56,52,54],  [198,172,152],[70,58,50],{build:1.08}],
+  ['person_neighbour_f','f',1.61,'bob',    [98,104,88],  [52,50,54],  [190,162,142],[58,50,44]],
+  ['person_student_7','f',1.54,'bob',      [200,196,188],[48,46,54],  [196,166,146],[42,36,32],{bag:[72,80,96]}],
+  ['person_student_8','f',1.62,'long',     [88,94,102],  [50,48,56],  [190,160,140],[26,24,24],{bag:[96,70,52]}],
+  ['person_kid_3','f',1.24,'bob',          [132,104,74], [58,56,62],  [202,176,152],[52,42,34]],
+  ['person_kid_4','f',1.18,'ponytail',     [104,116,126],[56,54,58],  [200,174,150],[60,48,38]],
+  ['person_receptionist','f',1.59,'bun',   [100,96,110], [52,50,56],  [194,166,146],[48,42,38]],
+  ['person_guard_f','f',1.70,'short',      [58,58,66],   [46,46,52],  [190,162,142],[36,32,30],{hat:[52,52,58],capBrim:true}],
+  ['person_vendor_f','f',1.55,'bob',       [122,92,70],  [56,52,50],  [196,168,148],[44,38,34],{apron:[96,84,68]}],
+  ['person_old_woman','f',1.50,'bun',      [88,82,86],   [54,52,56],  [186,166,152],[142,140,136],{build:0.94}],
+  // ---- male
+  ['person_doctor_m','m',1.74,'short',     [192,198,198],[56,58,64],  [188,158,138],[38,34,32],{coat:[204,208,206]}],
+  ['person_driver','m',1.72,'short',       [78,82,90],   [50,48,54],  [186,156,138],[40,36,32],{capBrim:true,hat:[62,64,70]}],
+  ['person_cleaner_m','m',1.68,'short',    [90,94,90],   [52,52,56],  [184,154,136],[36,32,30]],
+  ['person_cook_m','m',1.70,'short',       [194,194,188],[56,54,52],  [190,162,142],[34,30,28],{apron:[182,178,170],hat:[196,196,190]}],
+  ['person_clerk','m',1.66,'short',        [88,90,100],  [50,48,54],  [186,158,140],[42,38,36],{glasses:true}],
+  ['person_porter','m',1.71,'short',       [96,88,72],   [54,50,48],  [182,152,134],[38,34,30],{build:1.16}],
+  ['person_neighbour_m','m',1.76,'short',  [84,88,84],   [52,50,52],  [184,156,138],[56,48,42],{beard:true}],
+  ['person_uncle','m',1.69,'short',        [104,90,74],  [56,52,50],  [188,160,140],[64,54,46],{beard:true,build:1.10}],
+  ['person_beggar','m',1.62,'short',       [74,70,64],   [48,46,44],  [176,148,130],[58,52,46],{beard:true,build:0.88}],
+  ['person_watchman','m',1.68,'short',     [70,72,78],   [48,48,52],  [180,152,134],[40,36,34],{capBrim:true,hat:[58,60,66]}],
+  ['person_postman','m',1.70,'short',      [86,96,112],  [50,50,56],  [186,158,140],[38,34,32],{capBrim:true,hat:[72,82,98]}],
+  ['person_tailor','m',1.64,'short',       [92,88,84],   [52,50,52],  [190,164,146],[46,42,40],{glasses:true,build:0.92}],
+  ['person_mechanic','m',1.73,'short',     [80,82,86],   [46,46,50],  [178,150,132],[34,30,28],{build:1.12}],
+  ['person_farmer','m',1.75,'short',       [104,98,78],  [56,54,50],  [172,146,128],[62,54,46],{build:1.14}],
+  ['person_butcher','m',1.72,'short',      [176,172,166],[54,52,52],  [184,154,136],[36,30,28],{apron:[150,72,66],build:1.14}],
+  ['person_barber','m',1.67,'short',       [88,96,96],   [50,48,52],  [188,160,142],[30,28,26],{build:0.90}],
+  ['person_engineer','m',1.71,'short',     [84,90,104],  [50,50,56],  [186,158,140],[40,36,34],{glasses:true}],
+  ['person_officer','m',1.79,'short',      [58,60,70],   [44,44,50],  [184,156,138],[34,30,28],{capBrim:true,hat:[50,52,58]}],
+  ['person_student_9','m',1.69,'short',    [94,100,92],  [48,46,52],  [190,162,142],[42,36,32],{bag:[72,66,58]}],
+  ['person_student_10','m',1.63,'short',   [196,192,184],[50,48,54],  [192,164,144],[56,46,38],{bag:[60,72,88],build:0.94}],
+  ['person_kid_5','m',1.22,'short',        [96,110,132], [56,54,58],  [198,172,150],[44,38,34]],
+  ['person_bus_driver','m',1.74,'short',   [82,86,92],   [48,48,52],  [180,152,134],[38,34,30],{capBrim:true,hat:[60,62,68],build:1.12}],
+  ['person_priest','m',1.78,'short',       [46,46,50],   [44,44,48],  [186,158,140],[52,46,42],{coat:[40,40,44],build:0.94}],
+  ['person_manager','m',1.70,'short',      [92,94,100],  [50,48,54],  [186,158,140],[44,40,36],{coat:[74,76,84]}],
+  ['person_courier','m',1.66,'short',      [108,88,70],  [52,50,54],  [184,156,138],[40,36,32],{bag:[86,66,52],build:0.92}],
+  ['person_athlete','m',1.80,'short',      [86,104,96],  [50,50,56],  [188,160,142],[38,34,30],{limbs:1.10}],
+  ['person_grandpa','m',1.66,'bald',       [92,86,80],   [56,54,56],  [184,164,150],[150,148,144],{beard:true,build:0.92}],
+  ['person_stray_dog_walker','m',1.73,'short',[104,96,84],[52,50,50],[186,158,140],[48,42,38],{scarf:[96,84,72]}],
+];
+
+
+const PEOPLE_H = {};
+for (const [n, sex, height, hairStyle, shirt, pants, skin, hairc, extra] of CAST) {
+  PEOPLE[n] = Object.assign({ sex, height, hairStyle, shirt, pants, skin, hair: hairc }, extra || {});
+  PEOPLE_H[n] = height;
+}
+
+// Silhouette and age cues that are declared once, not per row.
+for (const n of ['person_mother','person_mother_2','person_aunt','person_teacher_f',
+                 'person_librarian','person_receptionist','person_office_f',
+                 'person_commuter_f','person_old_woman','person_neighbour_f',
+                 'person_vendor_f','person_student_7'])
+  if (PEOPLE[n]) PEOPLE[n].dress = true;
+// Children carry a bigger head relative to the body - that alone says "child"
+// from across a room, long before height is readable.
+for (const n of ['person_kid','person_kid_2','person_kid_3','person_kid_4','person_kid_5'])
+  if (PEOPLE[n]) PEOPLE[n].heads = 1.15;
+// Hair colour is the cheapest way to break up a crowd: not everyone is dark brown.
+const HAIRVAR = {
+  person_student_8: [26,24,24], person_librarian: [96,80,62],
+  person_receptionist: [152,134,98], person_office_f: [122,98,60],
+  person_athlete: [150,128,88], person_clerk: [86,70,54],
+  person_nurse: [60,48,40], person_courier: [36,32,30],
+  person_teacher_f: [56,44,38], person_manager: [120,120,118],
+  person_engineer: [70,58,44], person_barber: [30,28,26],
+  person_school_girl: [48,40,34],
+};
+for (const [n, c] of Object.entries(HAIRVAR))
+  if (PEOPLE[n]) PEOPLE[n].hair = c;
+
+
+// More of the female cast wears long hair, because dark hair caps were reading
+// as the same person in every cell.
+for (const n of ['person_teacher_f','person_office_f','person_vendor_f',
+                 'person_commuter_f','person_neighbour_f'])
+  if (PEOPLE[n]) PEOPLE[n].hairStyle = 'long';
+// Skin is not one colour. A cast of 70 identical tones is its own tell.
+const SKINVAR = {
+  person_farmer: [150,118,96], person_beggar: [144,114,92],
+  person_guard: [168,132,108], person_athlete: [160,124,102],
+  person_priest: [148,114,94], person_mother: [206,180,160],
+  person_shopkeeper_f: [166,130,104], person_driver: [154,120,98],
+  person_officer: [162,128,104], person_nurse: [208,182,162],
+  person_courier: [140,110,90], person_clerk: [158,124,100],
+};
+for (const [n, c] of Object.entries(SKINVAR))
+  if (PEOPLE[n]) PEOPLE[n].skin = c;
+// Posture and build extremes that survive at capture distance.
+for (const n of ['person_grandpa','person_old_man','person_old_woman','person_old_man_2','person_aunt'])
+  if (PEOPLE[n]) PEOPLE[n].stoop = true;
+for (const n of ['person_athlete','person_kid','person_kid_5','person_barber'])
+  if (PEOPLE[n]) PEOPLE[n].armsOut = true;
+for (const n of ['person_butcher','person_farmer','person_bus_driver'])
+  if (PEOPLE[n]) PEOPLE[n].build = 1.22;
+for (const n of ['person_commuter_f','person_vendor_f','person_courier','person_mechanic'])
+  if (PEOPLE[n]) PEOPLE[n].armsOut = true;
+// Torso length and head size: the two proportions the eye reads as "different
+// person" before it can name a single feature.
+const PROPVAR = {
+  person_student_9: { heads: 1.06 }, person_clerk: { heads: 0.93 },
+  person_driver: { heads: 1.05 }, person_tailor: { heads: 0.94 },
+  person_engineer: { heads: 1.05 }, person_beggar: { heads: 0.95, torso: 0.94 },
+  person_guard_2: { torso: 1.06 }, person_porter: { torso: 1.07 },
+  person_mechanic: { torso: 0.95 }, person_postman: { torso: 1.05 },
+  person_student_10: { heads: 1.07 }, person_invigilator: { torso: 1.06 },
+};
+for (const [n, o] of Object.entries(PROPVAR))
+  if (PEOPLE[n]) Object.assign(PEOPLE[n], o);
+
+
 
 const RECIPES_PEOPLE = {};
 for (const [name, o] of Object.entries(PEOPLE))
@@ -1240,7 +1436,7 @@ if (doPeople) {
     const m = new Mesh();
     fn(m);
     const h = m.height();
-    const target = PEOPLE_HEIGHT[name] || 1.70;
+    const target = PEOPLE_H[name] || PEOPLE_HEIGHT[name] || 1.70;
     if (h > 0.0001) m.scale(target / h);        // real metres, standing on y = 0
     const tris = writeGLB(path.join(OUT_PROPS, `${name}.glb`), m, name);
     console.log(`${name.padEnd(18)} ${String(tris).padStart(4)} tris  ${m.mats.length} mat`);
