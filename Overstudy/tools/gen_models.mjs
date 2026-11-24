@@ -970,6 +970,10 @@ const SKINVAR = {
 };
 for (const [n, c] of Object.entries(SKINVAR))
   if (PEOPLE[n]) PEOPLE[n].skin = c;
+// Two schoolchildren in the old short-name set were inheriting the 1.70 m
+// default and standing taller than their teacher.
+PEOPLE_H['person_kid'] = 1.30;
+PEOPLE_H['person_kid_2'] = 1.36;
 // Posture and build extremes that survive at capture distance.
 for (const n of ['person_grandpa','person_old_man','person_old_woman','person_old_man_2','person_aunt'])
   if (PEOPLE[n]) PEOPLE[n].stoop = true;
@@ -1400,6 +1404,15 @@ const argv = process.argv.slice(2);
 const doProps = argv.includes('--props') || argv.includes('--all') || argv.length === 0;
 const doRooms = argv.includes('--rooms') || argv.includes('--all');
 const doPeople = argv.includes('--people') || argv.includes('--all');
+// --castjson dumps the resolved cast (params, not geometry) so the Blender body
+// builder can author the same 70 people without a second copy of the table.
+if (argv.includes('--castjson')) {
+  const dump = {};
+  for (const [n, o] of Object.entries(PEOPLE))
+    dump[n] = Object.assign({ height: PEOPLE_H[n] || 1.70 }, o);
+  fs.writeFileSync("/tmp/cast.json", JSON.stringify(dump, null, 1));
+  console.log('cast spec -> /tmp/cast.json (' + Object.keys(PEOPLE).length + ')');
+}
 const doExterior = argv.includes('--exterior') || argv.includes('--all');
 
 let made = 0;
