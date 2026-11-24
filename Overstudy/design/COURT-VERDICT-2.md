@@ -18,13 +18,20 @@ shortest line through every step. `OV_SPEED` is a capture hook, so the 56-minute
 figure being quoted is a measured clock, not a played session. No human has held
 the controls since the 15th.
 
-### 2. Never heard — GUILTY (11–1)
+### 2. Never heard — GUILTY, but not for the reason stated (11–1)
 
-`assets/` contains **0** audio files. `find assets -iname '*.wav' -o -iname
-'*.ogg' -o -iname '*.mp3'` returns nothing. The sandbox ALSA device fails at
-startup (`Failed to initialize playback device`), so even a wired-up sound could
-not have been listened to here. The master prompt asks for applause, shutters and
-a muffled announcement in the prologue alone; none of it exists.
+The court's first draft of this charge said the game has no audio. That was
+wrong, and the correction matters: `src/engine/audio.cpp` synthesises all
+fourteen sounds at startup (theme, tick, heart, applause, wind, pen, page, creak,
+whisper, ring, step, thud, click, laugh) and `Aud::Play` is called from **40 sites**
+across `main.cpp`, `ui.cpp` and `systems.cpp`. There are no audio files because
+there are not meant to be any.
+
+The real charge survives: nobody has ever heard it. The sandbox has no playback
+device (`ALSA: Failed to initialize playback device`), and the phone build that
+could have played it no longer exists. A soundtrack that has only ever been
+compiled is not a soundtrack that has been judged — the master prompt leans on
+applause, shutters and a muffled announcement for the prologue alone.
 
 ### 3. No shippable artefact — GUILTY (10–2)
 

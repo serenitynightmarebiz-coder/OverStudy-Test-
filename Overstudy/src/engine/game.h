@@ -49,7 +49,8 @@ namespace Gfx {
     void EndScene();
     void SetLight(Vector3 pos, Color col, float range, Color ambient, Color fog, float fogDensity);
     void UseLit(Model& m);   // assign the lit shader to a loaded GLB's materials
-    void PushLit();           // push lamp/fog/camera state before drawing GLBs
+    void PushLit();
+    Color LitTint();  // per-draw tint for GLB models: the room's light on white           // push lamp/fog/camera state before drawing GLBs
     void SetGrime(float baseY);  // dirt collects at this model's base (world Y)
     void ClearGrime();
     Color Shade(Vector3 at, Color base);

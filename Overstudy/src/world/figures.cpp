@@ -154,7 +154,7 @@ static bool DrawPersonGlb(const Person& p) {
         for (int i = 0; i < m->materialCount; i++)
             m->materials[i].maps[MATERIAL_MAP_DIFFUSE].texture = FlatMap();
     }
-    DrawModel(*m, Vector3{ 0.0f, 0.0f, 0.0f }, 1.0f, WHITE);
+    DrawModel(*m, Vector3{ 0.0f, 0.0f, 0.0f }, 1.0f, Gfx::LitTint());
     rlPopMatrix();
     rlEnableBackfaceCulling();
     return true;

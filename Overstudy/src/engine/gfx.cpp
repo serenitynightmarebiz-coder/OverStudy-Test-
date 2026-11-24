@@ -27,6 +27,7 @@ Vector3 lampPos = { 0, 3, 0 };
 Color lampCol = { 255, 255, 255, 255 };
 float lampRange = 10.0f;
 Color ambCol = { 40, 40, 40, 255 };
+Color drawTint = WHITE;  // set by SetLight, read by LitTint()
 Color fogCol = { 0, 0, 0, 255 };
 float fogDen = 0.02f;
 Vector3 camPosStore = { 0, 0, 0 };
@@ -624,7 +625,23 @@ void SetLight(Vector3 pos, Color col, float range, Color ambient, Color fog, flo
     // Capture-only: OV_FOG scales the density, so an exterior view can be judged
     // without the interior-tuned fog swallowing everything past 25 m.
     if (getenv("OV_FOG")) fogDen *= (float)atof(getenv("OV_FOG"));
+    // Models are drawn with raylib's default shader and lit per-vertex in the
+    // asset itself, so the only lever a room has over them is the per-draw tint.
+    // Daytime stays white: the bake already reads correctly. At night the tint
+    // becomes the desk lamp - warm, and dim enough that the far side of the room
+    // falls into black, which is what makes a night read as night.
+    const float ambSum = (ambCol.r + ambCol.g + ambCol.b) / 3.0f;
+    const float night = 1.0f - std::clamp(ambSum / 27.0f, 0.0f, 1.0f);
+    const Color warm = { lampCol.r, (unsigned char)(lampCol.g * 0.80f),
+                         (unsigned char)(lampCol.b * 0.55f), 255 };
+    auto mixc = [&](unsigned char d, float w) {
+        const float v = d + ((float)w * 0.46f - d) * night;
+        return (unsigned char)std::clamp(v, 0.0f, 255.0f);
+    };
+    drawTint = Color{ mixc(255, warm.r), mixc(255, warm.g), mixc(255, warm.b), 255 };
 }
+
+Color LitTint() { return drawTint; }
 
 // Lowest point of a model in its own space. Props are placed by their base - the
 // Scenery()/Interact::Add() y is the height of the floor (or shelf, or sill) under
@@ -694,6 +711,20 @@ void PushLit() {
     if (locFog >= 0) SetShaderValue(shLit, locFog, fc.data(), SHADER_UNIFORM_VEC3);
     if (locFogDen >= 0) SetShaderValue(shLit, locFogDen, &fogDen, SHADER_UNIFORM_FLOAT);
     if (locCamPos >= 0) SetShaderValue(shLit, locCamPos, cp.data(), SHADER_UNIFORM_VEC3);
+    // The normal-mapped variant is what every GLB (room shell, props, cast) is
+    // drawn with. Its locations were looked up but never written, so all of those
+    // objects were lit by whatever defaults the shader shipped with and ignored
+    // the room's lamp, ambient and fog entirely: a night scene and a morning
+    // scene rendered identically.
+    if (shLitN.id > 0) {
+        if (g_litN.pos >= 0) SetShaderValue(shLitN, g_litN.pos, lp.data(), SHADER_UNIFORM_VEC3);
+        if (g_litN.col >= 0) SetShaderValue(shLitN, g_litN.col, lc.data(), SHADER_UNIFORM_VEC3);
+        if (g_litN.range >= 0) SetShaderValue(shLitN, g_litN.range, &lampRange, SHADER_UNIFORM_FLOAT);
+        if (g_litN.amb >= 0) SetShaderValue(shLitN, g_litN.amb, ac.data(), SHADER_UNIFORM_VEC3);
+        if (g_litN.fog >= 0) SetShaderValue(shLitN, g_litN.fog, fc.data(), SHADER_UNIFORM_VEC3);
+        if (g_litN.den >= 0) SetShaderValue(shLitN, g_litN.den, &fogDen, SHADER_UNIFORM_FLOAT);
+        if (g_litN.cam >= 0) SetShaderValue(shLitN, g_litN.cam, cp.data(), SHADER_UNIFORM_VEC3);
+    }
 }
 
 // Lamp falloff is baked on the CPU per object instead of in a fragment shader:

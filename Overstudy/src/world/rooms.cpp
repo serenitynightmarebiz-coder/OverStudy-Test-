@@ -77,7 +77,7 @@ static bool DrawGlbShell() {
     if (!g_shellLoaded) return false;
     Gfx::PushLit();
     Gfx::SetGrime(0.0f);   // skirting and the low ends of walls are the dirty part
-    DrawModel(g_shellModel, Vector3{ 0, 0, 0 }, 1.0f, WHITE);
+    DrawModel(g_shellModel, Vector3{ 0, 0, 0 }, 1.0f, Gfx::LitTint());
     return true;
 }
 
@@ -290,7 +290,7 @@ static void Scenery(const char* name, float x, float z, float yaw, float s,
     // above its origin, so it is offset rather than assumed (see Gfx::ModelBaseY).
     const float base = Gfx::ModelBaseY(*m) * s;
     DrawModelEx(*m, Vector3{ x, y - base, z }, Vector3{ 0, 1, 0 }, yaw,
-                Vector3{ s, s, s }, WHITE);
+                Vector3{ s, s, s }, Gfx::LitTint());
 }
 
 // The room draw list is shared by every scene that uses a room, so an NPC that

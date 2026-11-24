@@ -362,6 +362,21 @@ static Camera3D CinematicCam(RoomId r, float t) {
     return c;
 }
 
+// How far into the night a scene sits. The bedroom is one room with two moods:
+// a flat grey morning, and a night where the desk lamp is the only source. With
+// one fixed light rig the room read identically at 7 a.m. and 2 a.m., which is
+// what made the study nights feel like the daytime scenes.
+static float StudyNight() {
+    if (G.sceneIdx < 0 || G.sceneIdx >= (int)G.scenes.size()) return 0.0f;
+    const std::string& id = G.scenes[G.sceneIdx].id;
+    if (id.find("night") != std::string::npos) return 1.0f;
+    if (id == "day2" || id == "day3" || id == "day5to11" || id == "part2" ||
+        id == "part2b" || id == "day40" || id == "day47") return 0.85f;
+    if (id == "day1_study") return 0.30f;
+    if (id == "day1_choice") return 0.30f;
+    return 0.0f;
+}
+
 static void RoomLight(RoomId r, float t) {
     // debug hook: OV_AMBIENT scales every room's ambient so lighting can be
     // tuned without rebuilding the whole game.
@@ -373,13 +388,25 @@ static void RoomLight(RoomId r, float t) {
                       (unsigned char)std::min(255.0f, c.b * amb), 255 };
     };
     switch (r) {
-        case ROOM_STUDY:
-            // The bedroom is where most of the story happens and it measured
-            // darker than the reference frame on every capture: a 4.2 m lamp and
-            // 16 of ambient left the shelf side of the room unreadable.
-            Gfx::SetLight(Vector3{ -0.34f, 1.02f, 0.02f }, Color{255, 226, 178, 255}, 3.0f,
-                          A(Color{27, 25, 30, 255}), Color{7, 7, 10, 255}, 0.044f);
+        case ROOM_STUDY: {
+            // Night: the lamp is not one of two lights, it is the light. Ambient
+            // drops to a warm ember, the lamp pulls closer and redder, and fog
+            // thickens so the far corner of the room is gone. Morning keeps the
+            // flat grey fill it was tuned to.
+            const float nf = StudyNight();
+            auto mixf = [](float a, float b, float k) { return a + (b - a) * k; };
+            auto mixc = [](Color a, Color b, float k) {
+                return Color{ (unsigned char)(a.r + (b.r - a.r) * k),
+                              (unsigned char)(a.g + (b.g - a.g) * k),
+                              (unsigned char)(a.b + (b.b - a.b) * k), 255 };
+            };
+            Gfx::SetLight(Vector3{ -0.34f, 1.02f, 0.02f },
+                          mixc(Color{255, 226, 178, 255}, Color{255, 166, 98, 255}, nf),
+                          mixf(3.0f, 1.95f, nf),
+                          A(mixc(Color{27, 25, 30, 255}, Color{5, 4, 3, 255}, nf)),
+                          Color{7, 7, 10, 255}, mixf(0.044f, 0.098f, nf));
             break;
+        }
         // The scolding happens in this room and it measured dark enough that the
         // parents were two silhouettes. The TV keeps the room cold and blue; the
         // ceiling fixture carries the readable warm fill.

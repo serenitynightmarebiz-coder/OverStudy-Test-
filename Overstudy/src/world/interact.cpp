@@ -185,7 +185,7 @@ void DrawWorld() {
         // the hotspot's y is the floor under the prop, not its origin
         const float base = Gfx::ModelBaseY(it.model) * s;
         DrawModelEx(it.model, Vector3{ it.pos.x, it.pos.y - base, it.pos.z },
-                    Vector3{0,1,0}, 0.0f, Vector3{s,s,s}, WHITE);
+                    Vector3{0,1,0}, 0.0f, Vector3{s,s,s}, Gfx::LitTint());
     }
 }
 
