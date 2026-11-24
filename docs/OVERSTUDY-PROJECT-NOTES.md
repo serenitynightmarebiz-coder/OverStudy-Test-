@@ -1,0 +1,35 @@
+
+# Reference-video watch: Bad Parenting 1 (2026-11-24)
+- Watched via watch-skill (39 uniform frames, sheets at `Overstudy/recordings/ref_videos/sheets/bp_*.jpg`); media cache deleted afterwards per user instruction (frames kept).
+- **Dialogue presentation**: wide translucent black panel along the bottom, centred uppercase speaker label in pale text above a larger line. Overstudy's bottom plate matches the shape; the speaker label is a differentiator worth keeping.
+- **Palette**: murky green/black interiors with ONE saturated accent (red bed cover, red glow behind a character's head). Confirms the one-hot-accent rule: the accent is reserved for story-critical objects, not decoration.
+- **Lighting**: dim, uneven, theatrical. Sudden hard rim glows (red behind the child, yellow-white behind the adult) mark possession/reveal beats — a cheaper, stronger device than ambient darkness.
+- **Character read**: stiff doll-like bodies with oversized uncanny faces; the uncanny is in the face/proportions, not the rig. Our rigged cast should keep stiff bodies and lean on face/proportion oddity.
+- **Contrast cut**: one near-white tiled room frame against otherwise near-black scenes — a single bright "wrong" space reads as horror. Candidate for a future Overstudy beat.
+
+# Reference-video watch: Pikabuu: Home (2026-11-24)
+- Watched via watch-skill (39 uniform frames across the full 3h24m playthrough, sheets at `Overstudy/recordings/ref_videos/sheets/ph_*.jpg`). Streamer overlay noted and ignored for design reads.
+- **The mundane-task loop IS the horror engine.** Pikabuu's beats are chores with counters ("Setrika baju 5/8", "Telepon nasabah 4/15") in a BRIGHT, flat-lit cream/tiled house. Horror lands because the base world is mundane and well-lit, then cuts to near-black. Overstudy mirrors this already (study/school routines by day, dark nights) — keep day scenes genuinely bright rather than uniformly gloomy, or the contrast device dies.
+- **Abrupt visibility cuts are the scare**: hard cuts to near-black close-ups, a "Beberapa menit kemudian" black card, a featureless gray transition frame. Cheap and effective. Overstudy's fades already do the black-card job; the lesson is to keep them ABRUPT, not eased.
+- **Choice UI**: black panel, one question line, two large white option buttons ("Tetap tinggal"/"Pindah"). Our choice plates match the shape; the large hit-target styling is the part worth matching visually.
+- **Red edge tint at tension**: tense moments tint the frame edges red rather than darkening the whole frame. Candidate (unimplemented): tint our vignette toward red as `Sys::HalluLevel` rises instead of only darkening — a one-line PostUniforms change if wanted.
+- **Objectives as top-center black banners with progress counters** — matches our study/marks counters conceptually; no change needed (story text is user-owned).
+- **Characters**: angular low-poly bodies, flat faces, stiff poses — same conclusion as Bad Parenting: uncanny lives in face/proportion, not animation. Our rigged cast + painted faces is the right family.
+- **Menu**: dark title with New/Continue/Language/Scene-select/Exit. Scene-select exists in Pikabuu but is excluded here by COURT-VERDICT (no restart/scene select).
+- Both references agree with the shipped direction: limited palette + one accent, sparse domestic props, dialogue bottom plates with speaker labels, darkness used in pools rather than uniformly.
+
+# The "day47 street colour mystery" was a phantom (2026-11-24)
+- The day47 scene has NO street step: it is rooftop-only (`story.cpp` scene 6.3), and the master prompt says "Overcast black-and-white sky". The neutral/bluish `--shot 20` captures were the rooftop rendering correctly; `RoomLight`'s warm street branch was never supposed to run there.
+- The two day47 post exemptions added while chasing it (`des = 0.12` and `capBw = 0` at step>=8) fought the master prompt's B&W spec and are removed. Day47 now measures exactly (66,66,66) - equal channels, true black-and-white. Day4 remains the only street scene and still measures warm (68,55,46).
+- `recordings/outdoors/street_day47.png` was a mislabeled rooftop frame and is deleted; `rooftop_day47_bw.png` replaces it.
+
+
+## The 2026-11-24 purge and recovery (2026-11-24)
+
+The whole `/workspace` tree was wiped (only the pristine 15-file skeleton in `.base/` survived, plus `/tmp`). Recovery was done by replaying the pi session transcripts (`~/.free-pi/agent/sessions/--workspace--/`, 4 JSONL files) through `/tmp/recover.py`: every `write`, `edit`, heredoc and py-script edit re-applied in timestamp order (with fuzzy assert matching for drifted anchors). Result: all source, tools, design docs and AGENTS.md restored; assets regenerated (`gen_models.mjs --all` for interact models + rooms + people variants; library batches restored from `/tmp/s_l1..l3` + `/tmp/mb2`); fonts re-downloaded from Google Fonts.
+
+Lessons for the next incident:
+- The transcripts are the real backup — never assume the working tree is the only copy.
+- py-script edits executed via `bash` are the hardest to replay; prefer the `edit` tool for changes that must survive a purge.
+- Post-recovery gates that proved the build: `--validate` (26/26, 24/24 verbatim), `tools/roomcheck.py` (0 problems), `--shot` render reviewed by vision.
+- Known losses: the CC0 cast sources (`/tmp/cc0/`) and the Blender-rigged person GLBs — the cast is back to the procedural generator (28 person GLBs, no animation clips). Re-fetching the CC0 packs is the way to restore the rigged cast (see `tools/build_cast.py` SOURCES paths).

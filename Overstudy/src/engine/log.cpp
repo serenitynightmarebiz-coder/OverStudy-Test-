@@ -1,0 +1,104 @@
+// OVERSTUDY - log.cpp : see log.h.
+#include "log.h"
+
+#include "raylib.h"
+
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
+#include <ctime>
+#include <string>
+
+namespace {
+    FILE* g_file = nullptr;
+    char g_path[512] = { 0 };
+
+    // raylib's TraceLog callback. Mirrors engine messages into our log so a
+    // shader compile failure or GL warning is not lost to stdout.
+    void TraceBridge(int level, const char* text, va_list args) {
+        char buf[1024];
+        vsnprintf(buf, sizeof(buf), text, args);
+        // trim raylib's trailing newline
+        size_t n = strlen(buf);
+        while (n > 0 && (buf[n-1] == '\n' || buf[n-1] == '\r')) buf[--n] = 0;
+        const char* tag = (level == LOG_ERROR) ? "ERR"
+                        : (level == LOG_WARNING) ? "WARN"
+                        : (level == LOG_DEBUG) ? "DBG" : "ENG";
+        Log::Event(tag, "%s", buf);
+    }
+
+    void Stamp(char* out, size_t cap) {
+        struct timespec ts;
+        clock_gettime(CLOCK_REALTIME, &ts);
+        struct tm tmv;
+        localtime_r(&ts.tv_sec, &tmv);
+        snprintf(out, cap, "%02d:%02d:%02d.%03ld",
+                 tmv.tm_hour, tmv.tm_min, tmv.tm_sec, ts.tv_nsec / 1000000);
+    }
+}
+
+namespace Log {
+
+void Init() {
+    if (g_file) return;
+
+    // logs/ next to the executable's working dir. Created on demand.
+    // On Android this resolves inside the app's private files area.
+    const char* dir = "logs";
+#if defined(PLATFORM_ANDROID)
+    dir = "/sdcard/Android/data/com.nightmare.overstudy/files/logs";
+#endif
+    // mkdir is not available everywhere; try both separators cheaply.
+    char cmd[600];
+    snprintf(cmd, sizeof(cmd), "mkdir -p \"%s\" 2>/dev/null", dir);
+    if (system(cmd) != 0) { /* best effort: fopen below decides */ }
+
+    time_t now = time(nullptr);
+    struct tm tmv;
+    localtime_r(&now, &tmv);
+    snprintf(g_path, sizeof(g_path), "%s/game-%04d%02d%02d-%02d%02d%02d.log",
+             dir, tmv.tm_year + 1900, tmv.tm_mon + 1, tmv.tm_mday,
+             tmv.tm_hour, tmv.tm_min, tmv.tm_sec);
+
+    g_file = fopen(g_path, "w");
+    if (!g_file) {
+        // Fall back to the working directory so logging never silently dies.
+        snprintf(g_path, sizeof(g_path), "game-%04d%02d%02d-%02d%02d%02d.log",
+                 tmv.tm_year + 1900, tmv.tm_mon + 1, tmv.tm_mday,
+                 tmv.tm_hour, tmv.tm_min, tmv.tm_sec);
+        g_file = fopen(g_path, "w");
+    }
+    if (!g_file) return;
+
+    Event("BOOT", "OVERSTUDY session start");
+    Event("BOOT", "build %s %s", __DATE__, __TIME__);
+    SetTraceLogCallback(TraceBridge);
+}
+
+void Shutdown() {
+    if (!g_file) return;
+    Event("BOOT", "session end");
+    fclose(g_file);
+    g_file = nullptr;
+}
+
+void Event(const char* cat, const char* fmt, ...) {
+    if (!g_file) return;
+    char msg[1024];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(msg, sizeof(msg), fmt, ap);
+    va_end(ap);
+
+    char ts[32];
+    Stamp(ts, sizeof(ts));
+    fprintf(g_file, "%s [%s] %s\n", ts, cat, msg);
+    // Flush every line: a hard crash must not swallow the last events.
+    fflush(g_file);
+}
+
+const char* Path() {
+    return g_file ? g_path : "";
+}
+
+} // namespace Log
