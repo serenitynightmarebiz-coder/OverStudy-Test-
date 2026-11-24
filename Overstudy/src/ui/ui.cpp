@@ -445,7 +445,10 @@ void UpdateStudy(float dt) {
     // the need prompt
     if (g_needShowing && g_needWalk <= 0) {
         Rectangle needR = { (W - 340 * sc) * 0.5f, H * 0.30f, 340 * sc, 76 * sc };
-        if (tap && CheckCollisionPointRec(tp, needR)) {
+        // autoplay cannot tap the prompt away, and while it is up it blocks every
+        // answer: the study step then never ends (it sat there for 8 minutes of
+        // game time with the panel open).
+        if (g_auto || (tap && CheckCollisionPointRec(tp, needR))) {
             g_needWalk = 3.2f;
             Aud::Play(SND_STEP, 0.5f);
             tap = false;

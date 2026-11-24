@@ -545,7 +545,14 @@ static void UpdateStep(float dt) {
         case ST_SAY: {
             UpdateWalk(dt);       // free look around the room while it is described
             G.sayAlpha = std::min(1.0f, G.sayAlpha + dt * 3.0f);
-            if (G.waitingTap && (TapThisFrame() || IsKeyPressed(KEY_SPACE) || IsKeyPressed(KEY_ENTER))) {
+            bool tap = TapThisFrame() || IsKeyPressed(KEY_SPACE) || IsKeyPressed(KEY_ENTER);
+            // Autoplay has no hands. Without this it sat on the disclaimer for the
+            // whole run - a real tap was the only way through ST_SAY - which is
+            // why every earlier capture was a frozen first screen. Give each line
+            // time to be read, scaled by its length.
+            if (g_auto && G.waitingTap && G.stepT >= 1.1f + 0.030f * (float)st.text.size())
+                tap = true;
+            if (G.waitingTap && tap) {
                 G.waitingTap = false;
                 AdvanceStep();
             }
@@ -615,9 +622,8 @@ static void UpdateStep(float dt) {
             if (G.stepT >= 1.6f) AdvanceStep();
             break;
         case ST_TITLE:
-            // handled by the title screen. In an autoplay run this is the end of
-            // the story (the book scene hands back to the menu), so stop there
-            // instead of letting the capture loop start a second playthrough.
+            // handled by the title screen; onTitle short-circuits UpdateStep, so
+            // this branch only guards a stray TITLE step inside a scene.
             if (g_auto) G.running = false;
             break;
         case ST_END:
@@ -668,7 +674,13 @@ void DrawWorldForStep() {
         cam.fovy = 62.0f;
         cam.projection = CAMERA_PERSPECTIVE;
     } else {
-        StartScene(g_shot ? g_shotScene : 0);
+        // No camera for this room (ROOM_BLACK text screens: disclaimer, devnote).
+        // This used to call StartScene() on EVERY frame, which restarted the
+        // scene from step 0 forever - the opening warning and the author's note
+        // never drew, and an --auto run sat on scene 0 for the whole recording.
+        // The draw path only needs a camera; the story state is not its job.
+        static const Camera3D kNoCam = { {0, 0, -1}, {0, 0, 0}, {0, 1, 0}, 62.0f, CAMERA_PERSPECTIVE };
+        cam = kNoCam;
     }
 
     // OV_STEP=<n> jumps the capture into the n-th step of its scene. --shot
@@ -1016,6 +1028,15 @@ static void Frame() {
     // diffed against another capture of the same scene.
     float dt = g_shot ? (1.0f / 60.0f) : GetFrameTime();
     if (dt > 0.1f) dt = 0.1f;
+    // OV_SPEED=<n> runs an autoplay pass at n times speed. Capture-only hook:
+    // a 56-minute playthrough cannot be measured by sitting through it, and the
+    // recorder/dwell logic must see the same step times it would at 1x.
+    if (g_auto && !g_shot) {
+        if (const char* sp = getenv("OV_SPEED")) {
+            float k = (float)atof(sp);
+            if (k > 0.0f) dt *= k;
+        }
+    }
     G.clock += dt;
     // A capture is a measurement, so it must not depend on how fast the host
     // machine happens to render: lamp pulse and TV flicker are driven by this
@@ -1046,6 +1067,17 @@ static void Frame() {
     const Scene& s = G.scenes[G.sceneIdx];
     bool onTitle = false;
     if (G.stepIdx < (int)s.steps.size() && s.steps[G.stepIdx].kind == ST_TITLE) onTitle = true;
+
+    // An autoplay run has no hands to press start with. ST_TITLE is handled by
+    // the menu, not by UpdateStep, so this is the only place that can do it.
+    if (g_auto && onTitle) {
+        // A save from an earlier session sets G.completed on boot, so the run
+        // has to track its own progress: first menu = press start, any menu
+        // after that = the story is over.
+        static bool autoStarted = false;
+        if (autoStarted) G.running = false;
+        else { autoStarted = true; StartScene(3); }
+    }
 
     if (!onTitle) {
         // part 2 is black and white, always
@@ -1096,9 +1128,13 @@ static void Frame() {
             float prog = 0.0f;   // 0 = day 1, 1 = the rooftop
             const std::string id = (G.sceneIdx >= 0 && G.sceneIdx < (int)G.scenes.size())
                                  ? G.scenes[G.sceneIdx].id : std::string();
+            // The author's instruction is literal: the vignette is BORN at the
+            // Day 12 exam and grows from there. It must therefore be flat before
+            // Day 12 - an earlier build gave day2/day3/day4 a prog of 0.34, which
+            // both fired the effect before it exists and ran backwards against
+            // the exam's 0.30. Everything up to day5to11 stays at zero.
             if (id == "day12") prog = 0.30f;
             else if (id == "day16" || id == "day18_tuition" || id == "day18_results") prog = 0.42f;
-            else if (id == "part2" || id == "day2" || id == "day3" || id == "day4") prog = 0.34f;
             else if (id == "confession" || id == "day40" || id == "part2b") prog = 0.70f;
             else if (id == "day47") prog = 1.00f;
             else if (G.part2) prog = 0.60f;
@@ -1196,6 +1232,10 @@ static void Frame() {
         Rec::Update();
     }
     ++g_frame;
+    if (g_auto && getenv("OV_DEBUG") && (g_frame % 120) == 0)
+        fprintf(stderr, "AUTO frame=%d scene=%d step=%d/%d kind=%s stepT=%.2f wait=%d say=%d\n",
+                g_frame, G.sceneIdx, G.stepIdx, (int)G.scenes[G.sceneIdx].steps.size(),
+                StepKindName(G.scenes[G.sceneIdx].steps[G.stepIdx].kind), G.stepT, (int)G.waitingTap, (int)G.sayText.size());
 
     if (g_shot && g_frame >= g_shotFrames) {
             char name[64];
@@ -1277,6 +1317,7 @@ static void RunGame(bool recMode, float recSecs) {
         Frame();
     }
 
+    if (getenv("OV_DEBUG")) fprintf(stderr, "END clock=%.1f scene=%d\n", G.clock, G.sceneIdx);
     Rec::Shutdown();
     Log::Event("EXIT", "clean shutdown");
     Log::Shutdown();

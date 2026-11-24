@@ -66,6 +66,9 @@ void BuildStory(std::vector<Scene>& out) {
     // ============================================================ 0. DISCLAIMER
     sc = Scene(); sc.id = "disclaimer"; sc.room = ROOM_BLACK;
     sc.steps.push_back(Fade(1.0f, 0.8f));
+    // Fade(1.0) fades the frame OUT to black. Without this fade back the warning
+    // was drawn under a fully opaque black overlay and nobody ever saw it.
+    sc.steps.push_back(Fade(0.0f, 0.9f));
     sc.steps.push_back(Say("(Warning my stories tends to go extremely dark and explicit in detail and is designed to make people to cry and feel the fear of someone who has overstudied and overstudy is a medical term too)"));
     sc.steps.push_back(Wait(0.4f));
     sc.steps.push_back(Step{ ST_END, "", "", "", 1, 0, 0 });   // -> devnote
@@ -75,6 +78,7 @@ void BuildStory(std::vector<Scene>& out) {
     // The author's note, in his own words. Not part of the story text.
     sc = Scene(); sc.id = "devnote"; sc.room = ROOM_BLACK;
     sc.steps.push_back(Fade(1.0f, 0.4f));
+    sc.steps.push_back(Fade(0.0f, 0.6f));   // same bug as the disclaimer: fade out, never back in
     sc.steps.push_back(Say("A note from the developer.", "Nightmare"));
     sc.steps.push_back(Say("This game is made using AI. It will not match whatever quality you will see when I make my dream game \"Nightmares\" by myself, using my own hands, without AI except for help."));
     sc.steps.push_back(Say("These games will remain free for everyone. They are purely tests of how my story writing is perceived by others."));
