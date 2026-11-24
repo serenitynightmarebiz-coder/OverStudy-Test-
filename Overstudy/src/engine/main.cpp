@@ -377,14 +377,14 @@ static void RoomLight(RoomId r, float t) {
             // The bedroom is where most of the story happens and it measured
             // darker than the reference frame on every capture: a 4.2 m lamp and
             // 16 of ambient left the shelf side of the room unreadable.
-            Gfx::SetLight(Vector3{ -0.34f, 1.02f, 0.02f }, Color{255, 226, 178, 255}, 5.2f,
+            Gfx::SetLight(Vector3{ -0.34f, 1.02f, 0.02f }, Color{255, 226, 178, 255}, 3.0f,
                           A(Color{27, 25, 30, 255}), Color{7, 7, 10, 255}, 0.044f);
             break;
         // The scolding happens in this room and it measured dark enough that the
         // parents were two silhouettes. The TV keeps the room cold and blue; the
         // ceiling fixture carries the readable warm fill.
         case ROOM_LIVING:
-            Gfx::SetLight(Vector3{ 0.10f, 2.40f, 0.20f }, Color{255, 214, 166, 255}, 8.0f,
+            Gfx::SetLight(Vector3{ 0.10f, 2.40f, 0.20f }, Color{255, 214, 166, 255}, 5.2f,
                           A(Color{44, 40, 44, 255}), Color{9, 9, 12, 255}, 0.030f);
             break;
         case ROOM_AUDITORIUM:
@@ -406,7 +406,7 @@ static void RoomLight(RoomId r, float t) {
                           A(Color{32, 34, 36, 255}), Color{13, 14, 15, 255}, 0.020f);
             break;
         case ROOM_STAFF:
-            Gfx::SetLight(Vector3{ 0.0f, 2.55f, -0.4f }, Color{255, 232, 196, 255}, 6.5f,
+            Gfx::SetLight(Vector3{ 0.0f, 2.55f, -0.4f }, Color{255, 236, 202, 255}, 4.7f,
                           A(Color{34, 31, 28, 255}), Color{10, 9, 8, 255}, 0.030f);
             break;
         case ROOM_TUITION:

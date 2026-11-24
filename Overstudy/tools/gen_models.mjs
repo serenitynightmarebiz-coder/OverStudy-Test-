@@ -688,21 +688,24 @@ function person(m, o) {
   m.cbox(0, 0.598 * h, 0, hr * 2.92, h * 0.11, hr * 1.90, shirt);
   m.cbox(0, shoulderY + h * 0.052, 0, hr * 1.34, h * 0.028, hr * 1.12, shirt);  // collar
   m.cbox(0, 0.575 * h, 0, hr * 2.88, h * 0.030, hr * 1.84, pants);               // belt
+  // arms: the sleeve IS the upper arm and it overlaps the torso, so there is no
+  // seam to see through. The old build put bare skin against the chest wall with
+  // a detached shirt band floating at the shoulder and a lone cuff ring on the
+  // forearm; both read as clothing coming off the body in capture.
   for (const sx of [-1, 1]) {
-    m.cbox(sx * hr * 1.90, shoulderY + h * 0.012, 0, hr * 1.30, h * 0.045, hr * 1.90, shirt);
-    m.cbox(sx * hr * 2.02, shoulderY - h * 0.03, 0, hr * 1.06, h * 0.075, hr * 1.86, shirt);
-    m.cbox(sx * hr * 1.93, shoulderY - h * 0.069, 0, hr * 1.26, h * 0.016, hr * 2.06, shirt);
+    m.cbox(sx * hr * 1.70, 0.712 * h, 0, hr * 1.16, h * 0.085, hr * 1.66, shirt);  // sleeve cap, into the shoulder
+    m.cbox(sx * hr * 1.84, 0.652 * h, 0, hr * 0.94, h * 0.062, hr * 1.02, shirt);  // sleeve body
+    m.cbox(sx * hr * 1.92, 0.606 * h, 0, hr * 0.80, h * 0.024, hr * 0.88, shirt);  // sleeve hem
+    m.cbox(sx * hr * 2.00, 0.560 * h, 0, hr * 0.68, h * 0.070, hr * 0.80, skin);  // bare forearm
+    m.cbox(sx * hr * 1.97, 0.492 * h, 0, hr * 0.62, h * 0.086, hr * 0.74, skin);
+    m.cbox(sx * hr * 1.95, 0.437 * h, 0, hr * 0.66, h * 0.048, hr * 0.78, skin);  // hand
   }
-  // arms: thin, hanging clear of the body; upper segment runs up INTO the sleeve
-  for (const sx of [-1, 1]) {
-    m.cbox(sx * hr * 2.00, 0.655 * h, 0, hr * 0.68, h * 0.18, hr * 0.80, skin);
-    m.cbox(sx * hr * 1.97, 0.535 * h, 0, hr * 0.62, h * 0.13, hr * 0.74, skin);
-    m.cbox(sx * hr * 1.95, 0.462 * h, 0, hr * 0.66, h * 0.022, hr * 0.78, shirt);  // cuff
-    m.cbox(sx * hr * 1.95, 0.428 * h, 0, hr * 0.64, h * 0.055, hr * 0.76, skin);   // hand
-  }
+  // hips: without this the trousers start narrower than the shirt hem and the
+  // waist shows background through the gap.
+  m.cbox(0, 0.545 * h, 0, hr * 2.74, h * 0.062, hr * 1.82, pants);
   // legs: narrow, held close together; thigh and shin separated by a knee band
   for (const sx of [-1, 1]) {
-    m.cbox(sx * hr * 0.60, 0.365 * h, 0, hr * 0.88, h * 0.33, hr * 1.06, pants);
+    m.cbox(sx * hr * 0.62, 0.365 * h, 0, hr * 1.06, h * 0.33, hr * 1.06, pants);
     m.cbox(sx * hr * 0.61, 0.196 * h, 0, hr * 0.84, h * 0.34, hr * 1.00, pants);
     m.cbox(sx * hr * 0.61, 0.370 * h, 0, hr * 0.86, h * 0.022, hr * 1.04, pants);
     m.cbox(sx * hr * 0.61, 0.298 * h, hr * 0.10, hr * 0.66, h * 0.045, hr * 0.16, pants);  // kneepad
@@ -1180,6 +1183,13 @@ const PEOPLE_HEIGHT = {
   person_kid: 1.30, person_student: 1.58, person_crowd: 1.62,
   person_teacher: 1.70, person_parent: 1.72, person_invigilator: 1.70,
   person_shopkeeper: 1.68, person_old_man: 1.64, person_guard: 1.76,
+  // Variants are individuals: a second child is still a child, and the adults
+  // differ enough in height that a row of them does not read as copies. Every
+  // one of these used to fall through to the 1.70 default.
+  person_kid_2: 1.36, person_old_man_2: 1.59, person_guard_2: 1.79,
+  person_father: 1.74, person_father_2: 1.67, person_invigilator_2: 1.63,
+  person_student_3: 1.55, person_student_4: 1.61, person_student_5: 1.52,
+  person_student_6: 1.66, person_crowd_3: 1.57, person_crowd_4: 1.69,
 };
 
 if (doPeople) {

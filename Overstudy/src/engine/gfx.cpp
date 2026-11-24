@@ -372,7 +372,6 @@ const char* FS_LIT =
 "  float d = length(camPos - vPos);\n"
 "  float f = 1.0 - exp(-fogDensity * d);\n"
 "  vec3 col = mix(lit, fogColor, clamp(f, 0.0, 1.0));\n"
-"  col = base;   /* TEMP diagnostic: albedo only, no lighting */\n"
 "  finalColor = vec4(col, 1.0);\n"
 "}\n";
 
@@ -720,6 +719,14 @@ Color Shade(Vector3 at, Color base) {
     r = r * (1.0f - f) + (fogCol.r / 255.0f) * f;
     g = g * (1.0f - f) + (fogCol.g / 255.0f) * f;
     b = b * (1.0f - f) + (fogCol.b / 255.0f) * f;
+    // Contrast curve. Linear base*(amb+light) put every wall at 70-110, so the
+    // rooms read as flat grey boxes with no black level: captures measured 0.0-
+    // 0.1%% of pixels under 20. The PSX reference is near-black walls with a
+    // small lit pool, which needs the mid-tones pulled down hard while the lamp
+    // core keeps its brightness. OV_GAMMA tunes it for capture A/B.
+    static float gam = -1.0f;
+    if (gam < 0.0f) { const char* e = getenv("OV_GAMMA"); gam = e ? (float)atof(e) : 1.45f; }
+    if (gam != 1.0f) { r = powf(r, gam); g = powf(g, gam); b = powf(b, gam); }
     if (r > 1.0f) r = 1.0f;
     if (g > 1.0f) g = 1.0f;
     if (b > 1.0f) b = 1.0f;
