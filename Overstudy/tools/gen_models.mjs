@@ -62,6 +62,26 @@ class Mesh {
   cbox(cx, cy, cz, w, h, d, mi) {
     this.box(cx - w / 2, cy - h / 2, cz - d / 2, cx + w / 2, cy + h / 2, cz + d / 2, mi);
   }
+  // tapered hexahedron: a rect (w0,d0) at y0 and a rect (w1,d1) at y1, each end
+  // with its own centre. A PS1 body is a faceted prism, not stacked cubes: the
+  // taper is the whole difference between shoulders/waist and a Minecraft slab.
+  // Same 12 tris as box(), so it costs nothing.
+  taper(cx, y0, y1, w0, d0, w1, d1, mi, x1 = cx, z0 = 0, z1 = 0) {
+    const b = [
+      [cx - w0 / 2, y0, z0 - d0 / 2], [cx + w0 / 2, y0, z0 - d0 / 2],
+      [cx + w0 / 2, y0, z0 + d0 / 2], [cx - w0 / 2, y0, z0 + d0 / 2],
+    ];
+    const t = [
+      [x1 - w1 / 2, y1, z1 - d1 / 2], [x1 + w1 / 2, y1, z1 - d1 / 2],
+      [x1 + w1 / 2, y1, z1 + d1 / 2], [x1 - w1 / 2, y1, z1 + d1 / 2],
+    ];
+    this.quad(b[3], b[2], t[2], t[3], mi);
+    this.quad(b[1], b[0], t[0], t[1], mi);
+    this.quad(b[2], b[1], t[1], t[2], mi);
+    this.quad(b[0], b[3], t[3], t[0], mi);
+    this.quad(t[3], t[2], t[1], t[0], mi);
+    this.quad(b[0], b[1], b[2], b[3], mi);
+  }
   // n-sided prism (cylindert grain = (hae) along +Y, centred on (cx,cz)
   cyl(cx, cz, y0, y1, r0, r1, segs, mi, cap = true) {
     const ring = (y, r) => {
@@ -668,45 +688,67 @@ function person(m, o) {
   // specifies for a character, without changing proportions: every added box
   // sits INSIDE or flush with a mass that already existed.
   // head: box with narrower jaw and rounded top/back
-  m.cbox(0, headY, 0, hr * 1.52, hr * 1.30, hr * 1.42, skin);
-  m.cbox(0, headY + hr * 0.72, -hr * 0.03, hr * 1.26, hr * 0.22, hr * 1.24, skin);
-  m.cbox(0, headY - hr * 0.78, 0, hr * 1.34, hr * 0.24, hr * 1.28, skin);  // jaw
+  m.taper(0, headY - hr * 0.78, headY + hr * 0.50, hr * 1.16, hr * 1.16,
+          hr * 1.54, hr * 1.44, skin);                                   // jaw -> skull
+  m.taper(0, headY + hr * 0.50, headY + hr * 0.74, hr * 1.54, hr * 1.44,
+          hr * 1.04, hr * 1.02, skin);                                    // chamfered crown
   m.cbox(0, headY + hr * 0.16, hr * 0.66, hr * 1.30, hr * 0.14, hr * 0.20, skin);  // brow
+  // face: two eye marks and a mouth, inset flush into the front plane. This is
+  // the whole face at PS1 resolution and it is what stops the head reading as a
+  // cube - the reference cast has no more than this either.
+  const face = m.mat('face', 38, 32, 30);
+  for (const sx of [-1, 1]) {
+    m.cbox(sx * hr * 0.30, headY + hr * 0.14, hr * 0.60, hr * 0.20, hr * 0.13, hr * 0.06, face);
+    m.cbox(sx * hr * 0.30, headY + hr * 0.23, hr * 0.60, hr * 0.24, hr * 0.05, hr * 0.05, face);  // lid
+  }
+  m.cbox(0, headY - hr * 0.30, hr * 0.58, hr * 0.34, hr * 0.07, hr * 0.05, face);   // mouth
   m.cbox(0, headY - hr * 0.06, hr * 0.74, hr * 0.26, hr * 0.30, hr * 0.16, skin);  // nose
   for (const sx of [-1, 1])
     m.cbox(sx * hr * 0.78, headY + hr * 0.04, -hr * 0.06, hr * 0.14, hr * 0.34, hr * 0.30, skin);  // ear
   // hair: cap over the top and back, uneven like the reference silhouette
-  m.cbox(0, headY + hr * 0.55, -hr * 0.10, hr * 1.60, hr * 0.72, hr * 1.50, hair);
+  m.taper(0, headY + hr * 0.30, headY + hr * 0.94, hr * 1.64, hr * 1.54,
+          hr * 1.10, hr * 1.04, hair, 0, -hr * 0.10, -hr * 0.10);
   m.cbox(0, headY + hr * 0.10, -hr * 0.62, hr * 1.52, hr * 0.85, hr * 0.42, hair);
-  m.cbox(0, headY + hr * 0.34, hr * 0.62, hr * 1.50, hr * 0.16, hr * 0.22, hair);   // fringe
+  m.taper(0, headY + hr * 0.30, headY + hr * 0.50, hr * 1.54, hr * 0.24,
+          hr * 1.24, hr * 0.18, hair, 0, hr * 0.62, hr * 0.60);              // fringe
   for (const sx of [-1, 1])
-    m.cbox(sx * hr * 0.58, headY + hr * 0.30, -hr * 0.74, hr * 0.34, hr * 0.78, hr * 0.16, hair);
+    m.cbox(sx * hr * 0.52, headY + hr * 0.18, -hr * 0.60, hr * 0.20, hr * 0.60, hr * 0.30, hair);
   // short neck
   m.cbox(0, shoulderY + hr * 0.42, 0, hr * 0.62, hr * 0.62, hr * 0.62, skin);
   // torso: broad and straight, split into chest and abdomen so the surface breaks
-  m.cbox(0, 0.700 * h, 0, hr * 3.12, h * 0.20, hr * 2.02, shirt);
-  m.cbox(0, 0.598 * h, 0, hr * 2.92, h * 0.11, hr * 1.90, shirt);
+  m.taper(0, 0.520 * h, shoulderY + h * 0.030, hr * 2.58, hr * 1.70,
+          hr * 3.22, hr * 2.04, shirt);                                   // waist -> shoulders
   m.cbox(0, shoulderY + h * 0.052, 0, hr * 1.34, h * 0.028, hr * 1.12, shirt);  // collar
-  m.cbox(0, 0.575 * h, 0, hr * 2.88, h * 0.030, hr * 1.84, pants);               // belt
+  m.cbox(0, 0.545 * h, 0, hr * 2.62, h * 0.030, hr * 1.74, pants);               // belt
   // arms: the sleeve IS the upper arm and it overlaps the torso, so there is no
   // seam to see through. The old build put bare skin against the chest wall with
   // a detached shirt band floating at the shoulder and a lone cuff ring on the
   // forearm; both read as clothing coming off the body in capture.
   for (const sx of [-1, 1]) {
-    m.cbox(sx * hr * 1.70, 0.712 * h, 0, hr * 1.16, h * 0.085, hr * 1.66, shirt);  // sleeve cap, into the shoulder
-    m.cbox(sx * hr * 1.84, 0.652 * h, 0, hr * 0.94, h * 0.062, hr * 1.02, shirt);  // sleeve body
-    m.cbox(sx * hr * 1.92, 0.606 * h, 0, hr * 0.80, h * 0.024, hr * 0.88, shirt);  // sleeve hem
-    m.cbox(sx * hr * 2.00, 0.560 * h, 0, hr * 0.68, h * 0.070, hr * 0.80, skin);  // bare forearm
-    m.cbox(sx * hr * 1.97, 0.492 * h, 0, hr * 0.62, h * 0.086, hr * 0.74, skin);
-    m.cbox(sx * hr * 1.95, 0.437 * h, 0, hr * 0.66, h * 0.048, hr * 0.78, skin);  // hand
+    // The arm is four segments, not one slab: a wedge into the shoulder, an upper
+    // arm that narrows to the elbow, a forearm that angles forward as it tapers
+    // to the wrist, and a palm with a thumb instead of a mitten. One long box
+    // with a blocky end was the loudest remaining "stacked cubes" tell.
+    m.taper(sx * hr * 1.72, 0.700 * h, 0.770 * h, hr * 1.18, hr * 1.14,
+            hr * 1.40, hr * 1.74, shirt, sx * hr * 1.70);                  // shoulder cap
+    m.taper(sx * hr * 1.84, 0.588 * h, 0.706 * h, hr * 0.78, hr * 0.84,
+            hr * 1.10, hr * 1.18, shirt, sx * hr * 1.78);                  // upper arm
+    m.taper(sx * hr * 1.88, 0.552 * h, 0.592 * h, hr * 0.64, hr * 0.70,
+            hr * 0.78, hr * 0.82, skin, sx * hr * 1.88);                   // elbow
+    m.taper(sx * hr * 1.90, 0.438 * h, 0.558 * h, hr * 0.48, hr * 0.58,
+            hr * 0.70, hr * 0.76, skin, sx * hr * 1.88, hr * 0.05, 0.0);   // forearm -> wrist
+    m.cbox(sx * hr * 1.91, 0.416 * h, hr * 0.04, hr * 0.52, h * 0.042, hr * 0.60, skin);  // palm
+    m.cbox(sx * hr * 1.70, 0.428 * h, hr * 0.09, hr * 0.15, h * 0.034, hr * 0.20, skin);  // thumb
   }
   // hips: without this the trousers start narrower than the shirt hem and the
   // waist shows background through the gap.
-  m.cbox(0, 0.545 * h, 0, hr * 2.74, h * 0.062, hr * 1.82, pants);
+  m.taper(0, 0.498 * h, 0.560 * h, hr * 2.44, hr * 1.64, hr * 2.72, hr * 1.82, pants);
   // legs: narrow, held close together; thigh and shin separated by a knee band
   for (const sx of [-1, 1]) {
-    m.cbox(sx * hr * 0.62, 0.365 * h, 0, hr * 1.06, h * 0.33, hr * 1.06, pants);
-    m.cbox(sx * hr * 0.61, 0.196 * h, 0, hr * 0.84, h * 0.34, hr * 1.00, pants);
+    m.taper(sx * hr * 0.62, 0.180 * h, 0.545 * h, hr * 0.84, hr * 0.98,
+            hr * 1.10, hr * 1.12, pants);                                  // thigh
+    m.taper(sx * hr * 0.62, 0.048 * h, 0.196 * h, hr * 0.70, hr * 0.90,
+            hr * 0.92, hr * 1.02, pants);                                  // shin
     m.cbox(sx * hr * 0.61, 0.370 * h, 0, hr * 0.86, h * 0.022, hr * 1.04, pants);
     m.cbox(sx * hr * 0.61, 0.298 * h, hr * 0.10, hr * 0.66, h * 0.045, hr * 0.16, pants);  // kneepad
     m.cbox(sx * hr * 0.61, 0.108 * h, 0, hr * 0.78, h * 0.022, hr * 0.96, pants);          // ankle band
@@ -719,7 +761,8 @@ function person(m, o) {
     m.cbox(sx * hr * 1.90, 0.598 * h, hr * 0.62, hr * 0.72, h * 0.026, hr * 0.20, skin);  // elbow
   // shoes: broad and flat, longer than the leg, with a toe cap
   for (const sx of [-1, 1]) {
-    m.cbox(sx * hr * 0.62, 0.028 * h, hr * 0.42, hr * 1.12, h * 0.056, hr * 2.20, pants);
+    m.taper(sx * hr * 0.62, 0.0, 0.058 * h, hr * 1.14, hr * 2.34,
+            hr * 1.00, hr * 1.92, pants, sx * hr * 0.62, hr * 0.44, hr * 0.36);
     m.cbox(sx * hr * 0.62, 0.024 * h, hr * 0.78, hr * 1.04, h * 0.036, hr * 1.12, pants);
   }
   if (o.apron) m.cbox(0, 0.60 * h, hr * 0.80, hr * 2.90, h * 0.34, hr * 0.34,
