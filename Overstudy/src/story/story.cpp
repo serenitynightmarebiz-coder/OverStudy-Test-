@@ -100,7 +100,6 @@ void BuildStory(std::vector<Scene>& out) {
     sc.steps.push_back(Card("MORNING ASSEMBLY", 2.4f));
     sc.steps.push_back(Say("Simon (the player/protagonist) an honor student of his school again stands on stage with his prizes of being an exemplary student of the school"));
     sc.steps.push_back(WalkTo(Vector3{ 0.10f, 0.80f, -0.35f }, "Walk to the podium"));
-    sc.steps.push_back(Say("his parents praise him and give their speech"));
     sc.steps.push_back(Say("and Simon gives his speech"));
     sc.steps.push_back(Card("GRADE 10", 2.6f));
     sc.steps.push_back(Say("but now he has been promoted to grade 10"));
