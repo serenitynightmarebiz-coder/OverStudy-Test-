@@ -9,7 +9,7 @@ This file is the common instruction entrypoint for **every** harness.
 - Provider-neutral: no model or provider is baked into skills, agents, hooks or docs. The model
   is chosen by whoever runs the session.
 - `AGENTS.md` (this file) is the entrypoint.
-- `.agents/skills/` is the canonical skill source (183 skills).
+- `.agents/skills/` is the canonical skill source (182 skills; recovered 2026-11-24 from github.com/bullish0x/GameStudio).
 - `.agents/agents/` is the canonical role source (55 agents).
 - `.agents/hooks/` + `.agents/hooks.json` are the lifecycle hook source.
 - `.agents/rules/` holds path-scoped standards.
@@ -91,9 +91,9 @@ luminance reading. A capture is not deterministic (lamp pulse and flicker use wa
 
 ## Skills and agents
 
-- Group skills (8) live in `.polydev/skills/<group>/SKILL.md`; the full library of 143 wired
-  rows is under `.polydev/reference/<group>/`.
-- The GameStudio skill library (183 skills) lives in `.agents/skills/` and the 55 production
+- Group skills (9: agent, audio, design, engines, graphics, narrative, production, psx, qa) live in `.polydev/skills/<group>/SKILL.md`; the reference library (99 rows, rebuilt after the 2026-11-24 purge) is under
+  `.polydev/reference/<group>/`.
+- The GameStudio skill library (182 skills) lives in `.agents/skills/` and the 55 production
   roles in `.agents/agents/`. Prefer these for process (design review, QA, release) and the
   `.polydev` groups for this project's art and narrative specifics.
 - Installed harness extensions: `pi-subagents`, `pi-mcp-adapter`, `pi-claude-marketplace`,

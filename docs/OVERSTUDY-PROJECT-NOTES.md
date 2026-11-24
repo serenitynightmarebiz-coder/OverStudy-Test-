@@ -33,3 +33,22 @@ Lessons for the next incident:
 - py-script edits executed via `bash` are the hardest to replay; prefer the `edit` tool for changes that must survive a purge.
 - Post-recovery gates that proved the build: `--validate` (26/26, 24/24 verbatim), `tools/roomcheck.py` (0 problems), `--shot` render reviewed by vision.
 - Known losses: the CC0 cast sources (`/tmp/cc0/`) and the Blender-rigged person GLBs — the cast is back to the procedural generator (28 person GLBs, no animation clips). Re-fetching the CC0 packs is the way to restore the rigged cast (see `tools/build_cast.py` SOURCES paths).
+
+## Skills recovery after the purge (2026-11-24)
+
+- `.agents/` (GameStudio: 182 skills, 55 agents, hooks, rules, scripts, docs) restored by
+  re-cloning the source repo `github.com/bullish0x/GameStudio` — the original had been copied
+  from `/tmp/gamestudio` which was deleted in the disk cleanup. 182 vs the previously counted
+  183: the upstream repo ships 182 skill dirs; no local 183rd skill was found in any transcript.
+- `.polydev/skills/psx/` (SKILL.md + lowpoly.md + references/) restored byte-for-byte from its
+  upstream `github.com/arjun988/blender-skills` (`psx-horror-style`, `lowpoly-style`).
+- `.polydev/reference/` rebuilt to 99 rows: the pack rows from
+  `github.com/gamedev-skills/awesome-gamedev-agent-skills` (engines/genres/workflows/disciplines,
+  same mapping as the original install script), agent rows copied from `/root/.agents/skills`
+  and the ponytail git checkout, plus the 6 rows that survived via transcript reads.
+- `.polydev/skills/<group>/SKILL.md` group indexes regenerated (agent, audio, engines, graphics,
+  narrative, production, qa) from the surviving design template. Groups `ccgs`, `ecc` and
+  `founder` had no recoverable rows and are not recreated.
+- `Overstudy/design/HANDOFF-PSX.md` reassembled from transcript read fragments (115 lines).
+- Lost for good: any `.polydev` reference rows that were only ever copied through temp dirs and
+  never read or written inside a captured session.
