@@ -24,7 +24,9 @@ jobs:
             libgl1-mesa-dev libasound2-dev
 
       - name: Configure
-        run: cmake -S Overstudy -B Overstudy/build -DCMAKE_BUILD_TYPE=Release
+        # raylib 5.0 declares cmake_minimum_required(VERSION 3.0), which CMake 4
+        # refuses outright; the policy floor is what lets the vendored copy configure.
+        run: cmake -S Overstudy -B Overstudy/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5
 
       - name: Build
         run: cmake --build Overstudy/build -j2
