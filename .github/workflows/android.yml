@@ -1,0 +1,57 @@
+name: android
+
+# THE SHIPPING TARGET. Android is the only platform the game is played on
+# (MobileRun cloud phone), so every push produces an installable APK instead of
+# making the APK something that can only be built on one machine.
+#
+# No local SDK or NDK is required: the Gradle project fetches raylib 5.0 itself
+# and the SDK/NDK come from the runner image.
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install NDK and CMake pinned by the Gradle project
+        run: |
+          sdkmanager --install "ndk;26.1.10909125" "cmake;3.22.1" "platforms;android-34" "build-tools;34.0.0"
+          yes | sdkmanager --licenses > /dev/null || true
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build debug APK
+        working-directory: Overstudy/android
+        run: gradle --no-daemon assembleDebug
+
+      - name: Locate APK
+        run: |
+          find Overstudy/android -name '*.apk' -print
+          cp "$(find Overstudy/android -name '*.apk' | head -1)" overstudy-debug.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: overstudy-apk
+          path: overstudy-debug.apk
+
+      - name: Keep the APK on the run page too
+        uses: softprops/action-gh-release@v2
+        if: github.ref == 'refs/heads/main'
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: APK build ${{ github.run_number }}
+          files: overstudy-debug.apk
+          prerelease: true

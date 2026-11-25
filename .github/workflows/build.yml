@@ -1,0 +1,50 @@
+name: desktop
+
+# The gate list from AGENTS.md, run on every push: the build, the story
+# validator (verbatim 24/24, reachable 26/26) and the room layout check. A push
+# that breaks one of those is a push that broke the game, so it should fail here
+# rather than in a playtest.
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-and-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake python3 python3-pil \
+            libx11-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev \
+            libgl1-mesa-dev libasound2-dev
+
+      - name: Configure
+        run: cmake -S Overstudy -B Overstudy/build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build Overstudy/build -j2
+
+      - name: Validate story
+        working-directory: Overstudy
+        run: ./build/overstudy --validate
+
+      - name: Validate room layout
+        working-directory: Overstudy
+        run: python3 tools/roomcheck.py
+
+      - name: Render frames (headless)
+        working-directory: Overstudy
+        run: |
+          sudo apt-get install -y xvfb
+          xvfb-run -a -s '-screen 0 1280x720x24' ./build/overstudy --shot 6 120
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-frames
+          path: Overstudy/shot_*.png
+          if-no-files-found: warn
