@@ -17,9 +17,24 @@ import os
 import sys
 
 PACK = {
-    'm': ['Casual', 'Worker', 'Suit', 'Casual2', 'Farmer', 'Punk'],
+    # 'Punk' is deliberately absent: its hair is a ring of spikes that read as
+    # cones on the ten people who drew it, and repainting it as hair made it look
+    # like untextured placeholder geometry.
+    'm': ['Casual', 'Worker', 'Suit', 'Casual2', 'Farmer'],
     'f': ['Casual', 'Worker', 'Suit', 'Formal'],
 }
+
+# The cast palette. The first pass inherited the old per-character colours and
+# the 70-up sheet read as a wall of dark navy: most entries were a near-black
+# shirt with near-black trousers. These are muted, limited and deliberately
+# spread, and the index stride below guarantees that neighbours in the cast
+# order never share a shirt.
+SHIRTS = [(214, 206, 188), (108, 132, 158), (116, 134, 104), (128, 74, 66),
+          (176, 148, 84), (150, 146, 140), (158, 132, 106), (226, 222, 212),
+          (96, 110, 124), (150, 96, 70), (96, 126, 120), (140, 132, 148)]
+PANTS = [(62, 74, 94), (52, 52, 54), (90, 72, 56), (150, 136, 112),
+         (34, 34, 36), (84, 88, 66), (110, 108, 104)]
+SHOES = [(30, 28, 26), (58, 48, 40), (22, 22, 24)]
 PACK_DIR = '/tmp/qpack'
 TARGET_TRIS = 6000  # collapse ratio is clamped to 0.5; the pack's own topology
                     # survives better than any aggressive decimation we tried
@@ -145,40 +160,12 @@ def srgb(c):
     return tuple((v / 255.0) ** 2.2 for v in c[:3]) + (1.0,)
 
 
-def repaint(ob, p, height):
-    """Six materials, the whole cast: skin, hair, eye, shirt, trousers, shoes.
-
-    The pack uses a different material name per outfit (Purple, Worker_Vest,
-    Grey...), so the generic garment slots are chosen by height instead of by
-    name: anything below the ankle is a shoe, anything below the waist is
-    trousers, the rest is the shirt. That keeps every outfit reading as a school
-    uniform, which is what the story needs, without a per-model name table.
-    """
-    palette = [
-        ('skin', p['skin']),
-        ('hair', p['hair']),
-        ('eye', (28, 24, 22)),
-        ('shirt', p['shirt']),
-        ('pants', p['pants']),
-        ('shoe', (24, 22, 22)),
-    ]
-    ob.data.materials.clear()
-    for _, col in palette:
-        mat = bpy.data.materials.new('c_' + _)
-        mat.use_nodes = True
-        bsdf = mat.node_tree.nodes.get('Principled BSDF')
-        if bsdf:
-            bsdf.inputs['Base Color'].default_value = srgb(col)
-            bsdf.inputs['Roughness'].default_value = 0.9
-            if 'Specular IOR Level' in bsdf.inputs:
-                bsdf.inputs['Specular IOR Level'].default_value = 0.1
-        mat.diffuse_color = srgb(col)
-        ob.data.materials.append(mat)
-
-    src = [m.name if m else '' for m in ob.data.materials]
-    # material_index was cleared by materials.clear(); recover the original names
-    # from the mesh's material slots before clearing them.
-    return src
+def dress(name, p, order):
+    """Override the inherited shirt/trouser colours with the cast palette."""
+    p['shirt'] = SHIRTS[(order * 5) % len(SHIRTS)]
+    p['pants'] = PANTS[(order * 3) % len(PANTS)]
+    p['shoe'] = SHOES[order % len(SHOES)]
+    return p
 
 
 def build(name, p, outdir):
@@ -221,6 +208,10 @@ def build(name, p, outdir):
             targets.append(1)
         elif nm in EYE_MATS:
             targets.append(2)
+        elif abs(poly.center.x) > 0.25 * hh and 0.30 * hh < z < 0.62 * hh:
+            # the pack's gloves are separate materials that were landing in the
+            # trouser slot and painting blue hands on the tailor
+            targets.append(0)
         elif z < 0.085 * hh:
             targets.append(5)
         elif z < 0.50 * hh:
@@ -229,7 +220,7 @@ def build(name, p, outdir):
             targets.append(3)
 
     palette = [('skin', p['skin']), ('hair', p['hair']), ('eye', (30, 26, 24)),
-               ('shirt', p['shirt']), ('pants', p['pants']), ('shoe', (26, 24, 24))]
+               ('shirt', p['shirt']), ('pants', p['pants']), ('shoe', p.get('shoe', (26, 24, 24)))]
     ob.data.materials.clear()
     for tag, col in palette:
         mat = bpy.data.materials.new('c_' + tag)
@@ -269,11 +260,11 @@ def main():
     only = argv[2:]
     os.makedirs(outdir, exist_ok=True)
     done = 0
-    for name, p in people.items():
+    for order, (name, p) in enumerate(sorted(people.items())):
         if only and name not in only:
             continue
         try:
-            print(build(name, p, outdir), flush=True)
+            print(build(name, dress(name, p, order), outdir), flush=True)
             done += 1
         except Exception as e:  # one bad body must not abort the other 69
             print('FAIL %s: %s' % (name, e), flush=True)
