@@ -130,10 +130,23 @@ static bool DrawPersonGlb(const Person& p) {
         // past 8 m keep whatever pose the shared mesh already has (at 240 lines
         // a sway three rooms away is invisible), and a frame that is already
         // uploaded is not re-uploaded.
+        if (getenv("OV_DEBUG"))
+            TraceLog(LOG_INFO, "PERSANIM %s clip=%s frames=%d bones=%d mesh0bones=%d f=%d dist=%.1f",
+                     p.glb, clip->name, clip->frameCount, clip->boneCount,
+                     m->meshCount && m->meshes[0].boneIds ? 1 : 0, f,
+                     sqrtf((p.pos.x - G.cam.position.x) * (p.pos.x - G.cam.position.x) +
+                           (p.pos.z - G.cam.position.z) * (p.pos.z - G.cam.position.z)));
         const float dx = p.pos.x - G.cam.position.x, dz = p.pos.z - G.cam.position.z;
         const bool nearby = (dx * dx + dz * dz) < 64.0f;
+        // The cache starts EMPTY, not at frame 0: comparing a default-initialised
+        // entry against frame 0 made the first upload a no-op, so every figure
+        // that holds a still pose drew in its glTF rest pose - which is the
+        // T-pose that showed up across the cast in game.
         static std::unordered_map<Model*, int> uploaded;
-        if (nearby && (p.pose == POSE_WALK || p.pose == POSE_FALL || uploaded[m] != f)) {
+        auto seen = uploaded.find(m);
+        const bool first = (seen == uploaded.end());
+        const bool moving = (p.pose == POSE_WALK || p.pose == POSE_FALL);
+        if (first || (nearby && (moving || seen->second != f))) {
             UpdateModelAnimation(*m, *clip, f);
             uploaded[m] = f;
         }
