@@ -1,6 +1,9 @@
 // OVERSTUDY - main.cpp : window, interpreter, camera, lighting, walking, save.
 // Story by Nightmare.
 #include "game.h"
+#if defined(__ANDROID__)
+#include <filesystem>
+#endif
 #include "log.h"
 #include "recorder.h"
 
@@ -1359,7 +1362,14 @@ static void RunGame(bool recMode, float recSecs) {
     _Exit(0);
 }
 
+#if defined(__ANDROID__)
+static void AndroidRecordingsDir();   // defined below main, next to the comment
+#endif
+
 int main(int argc, char** argv) {
+#if defined(__ANDROID__)
+    AndroidRecordingsDir();
+#endif
     if (argc > 1 && strcmp(argv[1], "--validate") == 0) return ValidateStory();
 
     g_shot = (argc > 3 && strcmp(argv[1], "--shot") == 0);
@@ -1392,18 +1402,15 @@ int main(int argc, char** argv) {
 }
 
 #if defined(__ANDROID__)
-// Android has no argv: the launcher just starts the activity. raylib's
-// native_app_glue drives the lifecycle and calls this on its own thread.
-void android_main(struct android_app* app) {
-    // Android has no writable working directory, so recordings must go to the
-    // app's external files dir. externalDataPath is the real per-device path
-    // (e.g. /storage/emulated/0/Android/data/ai.overstudy.game/files), which is
-    // reachable over USB/MTP so a recording can be pulled off the phone.
-    if (app && app->activity && app->activity->externalDataPath) {
-        char dir[512];
-        snprintf(dir, sizeof(dir), "%s/recordings", app->activity->externalDataPath);
-        Rec::SetBaseDir(dir);
-    }
-    RunGame(false, 0.0f);
+// raylib's own Android backend defines android_main and calls main(), so a
+// second android_main here is a duplicate symbol at link time - the APK never
+// linked. Everything this block used to do is the recordings directory, which
+// main() can set up itself: the package id is fixed, so the per-device files
+// path is known without an android_app handle.
+static void AndroidRecordingsDir() {
+    const char* base = "/sdcard/Android/data/ai.overstudy.game/files/recordings";
+    std::error_code ec;
+    std::filesystem::create_directories(base, ec);
+    Rec::SetBaseDir(base);
 }
 #endif
