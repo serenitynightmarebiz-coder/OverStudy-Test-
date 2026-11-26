@@ -1,9 +1,9 @@
-// Android build for OVERSTUDY.
-//
-// The desktop build links the system raylib; Android has no such package, so
-// raylib 5.0 is fetched and built for GLES2 as part of this project. The game
-// sources are the same files the desktop build uses (no forked copies), so the
-// APK cannot drift from the version that was tested on desktop.
+# Android build for OVERSTUDY.
+#
+# The desktop build links the system raylib; Android has no such package, so
+# raylib 5.0 is fetched and built for GLES2 as part of this project. The game
+# sources are the same files the desktop build uses (no forked copies), so the
+# APK cannot drift from the version that was tested on desktop.
 cmake_minimum_required(VERSION 3.18)
 project(overstudy C CXX)
 
