@@ -44,6 +44,18 @@ static Model* PersonModel(const char* kind) {
         return nullptr;
     }
     if (!getenv("OV_NOLIT")) Gfx::UseLit(m);   // lit per-pixel, same as the props
+    // The cast is the only geometry in the game carrying a baked vertex ramp
+    // (0.55..1.0 per face, the PS1 facet look). Every prop is shaded once by the
+    // lamp, so the cast came out about 22% darker than the furniture it stands
+    // next to - which is a large part of why the people looked pasted into the
+    // room. Scaling the diffuse colour back up keeps the facet ramp and puts the
+    // average brightness back on the same footing as everything else.
+    for (int mi = 0; mi < m.materialCount; mi++) {
+        Color* d = &m.materials[mi].maps[MATERIAL_MAP_DIFFUSE].color;
+        d->r = (unsigned char)std::min(255, (int)(d->r * 1.28f));
+        d->g = (unsigned char)std::min(255, (int)(d->g * 1.28f));
+        d->b = (unsigned char)std::min(255, (int)(d->b * 1.28f));
+    }
     g_personModels[kind] = m;
     return &g_personModels[kind];
 }
