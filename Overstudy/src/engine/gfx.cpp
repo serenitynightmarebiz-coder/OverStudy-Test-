@@ -1,4 +1,5 @@
 // Rendering: lit 3D pass, post-process pass, fonts, crayon doodles.
+#include <sstream>
 #include "game.h"
 #include "log.h"
 #include "raymath.h"
@@ -525,6 +526,56 @@ void CrayonLine(Vector2 a, Vector2 b, Color col, float thick, int seed, float t)
 
 using namespace gi;
 
+// Every shader in this file is GLSL 330. Android has no GL 3.3 - raylib builds
+// there against GLES2 - so on the phone each of these failed to compile and the
+// game drew with no valid program. Rather than fork the shaders, the GLSL 330
+// text is translated to GLSL ES 100 line by line: in->attribute/varying,
+// out->varying, texture()->texture2D(), and the fragment output becomes
+// gl_FragColor. The lighting/mottle/fog maths is identical on both.
+static std::string EsTranslate(const char* src, bool vertex) {
+    std::string out;
+    std::istringstream in(src ? src : "");
+    std::string line;
+    while (std::getline(in, line)) {
+        if (line.rfind("#version 330", 0) == 0) {
+            out += "#version 100\nprecision highp float;\n";
+            out += "#extension GL_OES_standard_derivatives : enable\n";
+            continue;
+        }
+        std::string t = line;
+        size_t first = t.find_first_not_of(" \t");
+        if (first != std::string::npos) {
+            const std::string lead = t.substr(0, first);
+            const std::string body = t.substr(first);
+            if (body.rfind("in ", 0) == 0)
+                t = lead + (vertex ? "attribute " : "varying ") + body.substr(3);
+            else if (body.rfind("out vec4 finalColor;", 0) == 0)
+                t = lead + "#define finalColor gl_FragColor";
+            else if (body.rfind("out ", 0) == 0)
+                t = lead + "varying " + body.substr(4);
+        }
+        size_t p = 0;
+        while ((p = t.find("texture(", p)) != std::string::npos) {
+            t.replace(p, 8, "texture2D(");
+            p += 11;
+        }
+        out += t;
+        out += "\n";
+    }
+    return out;
+}
+
+static Shader LoadProg(const char* vs, const char* fs) {
+#if defined(__ANDROID__)
+    const std::string v = EsTranslate(vs, true);
+    const std::string f = EsTranslate(fs, false);
+    Shader sh = LoadShaderFromMemory(v.c_str(), f.c_str());
+#else
+    Shader sh = LoadShaderFromMemory(vs, fs);
+#endif
+    return sh;
+}
+
 void Init() {
     fNarr = LoadFontEx("assets/fonts/EBGaramond.ttf", 64, nullptr, 0);
     fHand = LoadFontEx("assets/fonts/Caveat.ttf", 64, nullptr, 0);
@@ -539,14 +590,14 @@ void Init() {
     // The lit shader is GLSL 330 and is no longer used for drawing: lighting is
     // baked on the CPU in Shade(). It is loaded only so the uniforms below stay
     // available if the shader path is ever revived.
-    shLit = LoadShaderFromMemory(VS_LIT, FS_LIT);
+    shLit = LoadProg(VS_LIT, FS_LIT);
     {
         std::string fs = FS_LIT;
         const std::string ver = "#version 330\n";
         size_t at = fs.find(ver);
         if (at != std::string::npos)
             fs.insert(at + ver.size(), "#define USE_VNRM\n");
-        shLitN = LoadShaderFromMemory(VS_LIT, fs.c_str());
+        shLitN = LoadProg(VS_LIT, fs.c_str());
         if (shLitN.id > 0) {
             g_litN.pos   = GetShaderLocation(shLitN, "lightPos");
             g_litN.col   = GetShaderLocation(shLitN, "lightColor");
@@ -562,8 +613,8 @@ void Init() {
             TraceLog(LOG_WARNING, "model lit shader failed; models use the derivative shader");
         }
     }
-    shPost = LoadShaderFromMemory(VS_POST, FS_POST);
-    shSnap = LoadShaderFromMemory(VS_SNAP, FS_SNAP);
+    shPost = LoadProg(VS_POST, FS_POST);
+    shSnap = LoadProg(VS_SNAP, FS_SNAP);
     if (shSnap.id == 0)
         TraceLog(LOG_ERROR, "OV_SNAP shader failed to compile; vertex snapping disabled.");
     if (shLit.id > 0) {

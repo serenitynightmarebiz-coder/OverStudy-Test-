@@ -45,8 +45,12 @@ void Init() {
     // logs/ next to the executable's working dir. Created on demand.
     // On Android this resolves inside the app's private files area.
     const char* dir = "logs";
-#if defined(PLATFORM_ANDROID)
-    dir = "/sdcard/Android/data/com.nightmare.overstudy/files/logs";
+#if defined(__ANDROID__)
+    // Must match applicationId in app/build.gradle. It said com.nightmare.overstudy,
+    // which is not this app's directory: since Android 11 nothing may write into
+    // another package's Android/data tree, so every log line went nowhere and a
+    // crash on the phone left no trace to read.
+    dir = "/sdcard/Android/data/ai.overstudy.game/files/logs";
 #endif
     // mkdir is not available everywhere; try both separators cheaply.
     char cmd[600];
