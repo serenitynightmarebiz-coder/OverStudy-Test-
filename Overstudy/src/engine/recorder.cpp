@@ -1,5 +1,6 @@
 // OVERSTUDY - recorder.cpp : see recorder.h.
 #include "recorder.h"
+#include "plat.h"
 
 #include "raylib.h"
 
@@ -51,15 +52,21 @@ namespace {
 
     bool HaveFfmpeg() {
         if (g_ffmpeg >= 0) return g_ffmpeg == 1;
-        int rc = system("ffmpeg -version >/dev/null 2>&1");
+        char probe[256];
+        snprintf(probe, sizeof(probe), "ffmpeg -version %s", OV_NULL_REDIRECT);
+        int rc = system(probe);
         g_ffmpeg = (rc == 0) ? 1 : 0;
         return g_ffmpeg == 1;
     }
 
     void StampNow(char* out, size_t cap) {
         time_t now = time(nullptr);
-        struct tm tmv;
+        struct tm tmv {};
+#if defined(_WIN32)
+        localtime_s(&tmv, &now);
+#else
         localtime_r(&now, &tmv);
+#endif
         snprintf(out, cap, "%04d%02d%02d-%02d%02d%02d",
                  tmv.tm_year + 1900, tmv.tm_mon + 1, tmv.tm_mday,
                  tmv.tm_hour, tmv.tm_min, tmv.tm_sec);
@@ -147,7 +154,7 @@ namespace {
 
         // ---- path A: frames were piped into ffmpeg; just close the encoder.
         if (g_pipe) {
-            int rc = pclose(g_pipe);
+            int rc = Plat::Pclose(g_pipe);
             g_pipe = nullptr;
             char mp4[700];
             snprintf(mp4, sizeof(mp4), "%s/recording.mp4", g_dir);
@@ -168,8 +175,14 @@ namespace {
                     snprintf(cmd, sizeof(cmd),
                              "cd \"%s\" && ffmpeg -y -loglevel error -framerate %d "
                              "-i frame_%%05d.png -c:v libx264 -preset veryfast "
-                             "-pix_fmt yuv420p -crf 23 recording.mp4 && rm -f frame_*.png",
-                             g_dir, kFps);
+                             "-pix_fmt yuv420p -crf 23 recording.mp4 && %s frame_*.png",
+                             g_dir, kFps,
+#if defined(_WIN32)
+                             "del /q"
+#else
+                             "rm -f"
+#endif
+                             );
                     if (system(cmd) == 0) {
                         char mp4[700];
                         snprintf(mp4, sizeof(mp4), "%s/recording.mp4", g_dir);
@@ -201,8 +214,7 @@ void SetBaseDir(const char* dir) {
 
 void Init() {
     char cmd[600];
-    snprintf(cmd, sizeof(cmd), "mkdir -p \"%s\" 2>/dev/null", RootDir());
-    if (system(cmd) != 0) { /* fopen below is the real check */ }
+    Plat::MakeDirs(RootDir());
 }
 
 void Shutdown() {
@@ -216,8 +228,7 @@ void Toggle() {
         StampNow(stamp, sizeof(stamp));
         snprintf(g_dir, sizeof(g_dir), "%s/rec-%s", RootDir(), stamp);
         char cmd[700];
-        snprintf(cmd, sizeof(cmd), "mkdir -p \"%s\" 2>/dev/null", g_dir);
-        if (system(cmd) != 0) { /* best effort */ }
+        Plat::MakeDirs(g_dir);
 
         char metaPath[700];
         snprintf(metaPath, sizeof(metaPath), "%s/timeline.txt", g_dir);
@@ -240,10 +251,12 @@ void Toggle() {
                      "-i - -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 23 "
                      "-movflags +faststart \"%s\"",
                      kOutW, kOutH, kFps, out);
-            g_pipe = popen(ff, "w");
+            g_pipe = Plat::Popen(ff, "w");
             if (g_pipe) {
                 // A dead pipe would otherwise SIGPIPE the game.
-                signal(SIGPIPE, SIG_IGN);
+#if !defined(_WIN32)
+                signal(SIGPIPE, SIG_IGN);   // no SIGPIPE on Windows
+#endif
             }
         }
 
@@ -286,7 +299,7 @@ void Update() {
         if (fwrite(img.data, 1, bytes, g_pipe) != bytes) {
             // Encoder died mid-run: stop piping and fall back to PNGs so the
             // rest of the session is not silently lost.
-            pclose(g_pipe);
+            Plat::Pclose(g_pipe);
             g_pipe = nullptr;
         }
     } else {

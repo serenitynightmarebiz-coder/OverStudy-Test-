@@ -1,9 +1,8 @@
 name: desktop
 
-# The gate list from AGENTS.md, run on every push: the build, the story
-# validator (verbatim 24/24, reachable 26/26) and the room layout check. A push
-# that breaks one of those is a push that broke the game, so it should fail here
-# rather than in a playtest.
+# The gate list from AGENTS.md, run on every push, on both desktop platforms the
+# game ships to. Linux is the development target; Windows is the one that has to
+# keep working without a POSIX shell, so its build is not optional.
 on:
   push:
     branches: [ main ]
@@ -11,41 +10,90 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-and-validate:
-    runs-on: ubuntu-latest
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: linux
+          - os: windows-latest
+            name: windows
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Dependencies
+      - name: Dependencies (Linux)
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential cmake python3 python3-pil \
             libx11-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev \
-            libgl1-mesa-dev libasound2-dev
+            libgl1-mesa-dev libasound2-dev xvfb
 
       - name: Configure
-        # raylib 5.0 declares cmake_minimum_required(VERSION 3.0), which CMake 4
-        # refuses outright; the policy floor is what lets the vendored copy configure.
+        # raylib 5.0 declares cmake_minimum_required(VERSION 3.0) and CMake 4
+        # refuses it, so the policy floor has to be passed explicitly.
         run: cmake -S Overstudy -B Overstudy/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5
 
       - name: Build
-        run: cmake --build Overstudy/build -j2
+        run: cmake --build Overstudy/build --config Release -j2
 
       - name: Validate story
         working-directory: Overstudy
-        run: ./build/overstudy --validate
+        shell: bash
+        run: |
+          exe=./build/overstudy
+          [ -f "$exe" ] || exe=./build/Release/overstudy.exe
+          "$exe" --validate
 
       - name: Validate room layout
+        if: runner.os == 'Linux'
         working-directory: Overstudy
         run: python3 tools/roomcheck.py
 
-      - name: Render frames (headless)
+      - name: Render a frame (Linux)
+        if: runner.os == 'Linux'
+        working-directory: Overstudy
+        run: xvfb-run -a -s '-screen 0 1280x720x24' ./build/overstudy --shot 6 120
+
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
         working-directory: Overstudy
         run: |
-          sudo apt-get install -y xvfb
-          xvfb-run -a -s '-screen 0 1280x720x24' ./build/overstudy --shot 6 120
+          mkdir -p dist/overstudy-linux
+          cp build/overstudy dist/overstudy-linux/
+          cp -r assets dist/overstudy-linux/
+          tar -czf overstudy-linux.tar.gz -C dist overstudy-linux
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        working-directory: Overstudy
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist\overstudy-windows | Out-Null
+          Copy-Item build\Release\overstudy.exe dist\overstudy-windows\
+          # raylib is linked statically, but MSVC's runtime may still need the
+          # redistributable DLLs next to the exe.
+          Get-ChildItem build\Release\*.dll -ErrorAction SilentlyContinue |
+            Copy-Item -Destination dist\overstudy-windows\
+          Copy-Item -Recurse assets dist\overstudy-windows\
+          Compress-Archive -Path dist\overstudy-windows -DestinationPath overstudy-windows.zip -Force
 
       - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: overstudy-linux
+          path: Overstudy/overstudy-linux.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: overstudy-windows
+          path: Overstudy/overstudy-windows.zip
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
         with:
           name: desktop-frames
           path: Overstudy/shot_*.png

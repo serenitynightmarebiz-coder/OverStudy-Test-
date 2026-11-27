@@ -1,8 +1,10 @@
 // OVERSTUDY - log.cpp : see log.h.
 #include "log.h"
+#include "plat.h"
 
 #include "raylib.h"
 
+#include <chrono>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -27,13 +29,20 @@ namespace {
         Log::Event(tag, "%s", buf);
     }
 
+    // std::chrono, not clock_gettime: the latter does not exist on Windows.
     void Stamp(char* out, size_t cap) {
-        struct timespec ts;
-        clock_gettime(CLOCK_REALTIME, &ts);
-        struct tm tmv;
-        localtime_r(&ts.tv_sec, &tmv);
-        snprintf(out, cap, "%02d:%02d:%02d.%03ld",
-                 tmv.tm_hour, tmv.tm_min, tmv.tm_sec, ts.tv_nsec / 1000000);
+        using namespace std::chrono;
+        const auto now = system_clock::now();
+        const auto secs = system_clock::to_time_t(now);
+        const auto ms = duration_cast<milliseconds>(now.time_since_epoch()).count() % 1000;
+        struct tm tmv {};
+#if defined(_WIN32)
+        localtime_s(&tmv, &secs);
+#else
+        localtime_r(&secs, &tmv);
+#endif
+        snprintf(out, cap, "%02d:%02d:%02d.%03d",
+                 tmv.tm_hour, tmv.tm_min, tmv.tm_sec, (int)ms);
     }
 }
 
@@ -52,14 +61,15 @@ void Init() {
     // crash on the phone left no trace to read.
     dir = "/sdcard/Android/data/ai.overstudy.game/files/logs";
 #endif
-    // mkdir is not available everywhere; try both separators cheaply.
-    char cmd[600];
-    snprintf(cmd, sizeof(cmd), "mkdir -p \"%s\" 2>/dev/null", dir);
-    if (system(cmd) != 0) { /* best effort: fopen below decides */ }
+    Plat::MakeDirs(dir);   // mkdir -p equivalent on every platform
 
     time_t now = time(nullptr);
-    struct tm tmv;
+    struct tm tmv {};
+#if defined(_WIN32)
+    localtime_s(&tmv, &now);
+#else
     localtime_r(&now, &tmv);
+#endif
     snprintf(g_path, sizeof(g_path), "%s/game-%04d%02d%02d-%02d%02d%02d.log",
              dir, tmv.tm_year + 1900, tmv.tm_mon + 1, tmv.tm_mday,
              tmv.tm_hour, tmv.tm_min, tmv.tm_sec);
