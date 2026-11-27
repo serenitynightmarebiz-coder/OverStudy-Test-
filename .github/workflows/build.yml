@@ -31,16 +31,27 @@ jobs:
             libx11-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev \
             libgl1-mesa-dev libasound2-dev xvfb
 
+      # raylib 5.0 pins cmake_minimum_required(VERSION 3.0) and its vendored GLFW
+      # caps at 3.20, so modern CMake rejects both, and one global policy floor
+      # cannot satisfy the two. The source is fetched here, its two version lines
+      # are raised, and CMake is pointed at the patched copy instead of letting
+      # FetchContent download the unpatched one.
+      - name: Patch raylib's CMake floor
+        shell: bash
+        run: |
+          curl -sL https://github.com/raysan5/raylib/archive/refs/tags/5.0.tar.gz -o raylib.tgz
+          mkdir -p third_party && tar xzf raylib.tgz -C third_party
+          sed -i 's/cmake_minimum_required(VERSION 3.0)/cmake_minimum_required(VERSION 3.5)/' \
+            third_party/raylib-5.0/CMakeLists.txt
+          sed -i 's/cmake_minimum_required(VERSION 3.4...3.20 FATAL_ERROR)/cmake_minimum_required(VERSION 3.5)/' \
+            third_party/raylib-5.0/src/external/glfw/CMakeLists.txt
+          grep -m1 cmake_minimum_required third_party/raylib-5.0/CMakeLists.txt
+
       - name: Configure
         shell: bash
         run: |
-          # CMake 4 refuses raylib 5.0's cmake_minimum_required(VERSION 3.0), so a
-          # policy floor is needed on Linux. The Windows runner still has CMake 3.x,
-          # and passing the floor there makes GLFW's own CMakeLists read it as a
-          # literal version "3" and fail, so it is set per platform.
-          extra=""
-          if [ "${{ runner.os }}" = "Linux" ]; then extra="-DCMAKE_POLICY_VERSION_MINIMUM=3.5"; fi
-          cmake -S Overstudy -B Overstudy/build -DCMAKE_BUILD_TYPE=Release $extra
+          cmake -S Overstudy -B Overstudy/build -DCMAKE_BUILD_TYPE=Release \
+            -DFETCHCONTENT_SOURCE_DIR_RAYLIB="$PWD/third_party/raylib-5.0"
 
       - name: Build
         run: cmake --build Overstudy/build --config Release -j2
