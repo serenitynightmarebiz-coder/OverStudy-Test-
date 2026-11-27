@@ -54,3 +54,6 @@ Overstudy/build/
 
 # Local secrets: never commit API keys
 .env
+
+# private-repo snapshot + downloaded CI artifacts
+.backup/
