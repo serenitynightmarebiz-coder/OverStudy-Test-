@@ -32,9 +32,15 @@ jobs:
             libgl1-mesa-dev libasound2-dev xvfb
 
       - name: Configure
-        # raylib 5.0 declares cmake_minimum_required(VERSION 3.0) and CMake 4
-        # refuses it, so the policy floor has to be passed explicitly.
-        run: cmake -S Overstudy -B Overstudy/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+        shell: bash
+        run: |
+          # CMake 4 refuses raylib 5.0's cmake_minimum_required(VERSION 3.0), so a
+          # policy floor is needed on Linux. The Windows runner still has CMake 3.x,
+          # and passing the floor there makes GLFW's own CMakeLists read it as a
+          # literal version "3" and fail, so it is set per platform.
+          extra=""
+          if [ "${{ runner.os }}" = "Linux" ]; then extra="-DCMAKE_POLICY_VERSION_MINIMUM=3.5"; fi
+          cmake -S Overstudy -B Overstudy/build -DCMAKE_BUILD_TYPE=Release $extra
 
       - name: Build
         run: cmake --build Overstudy/build --config Release -j2
