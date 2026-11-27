@@ -27,7 +27,14 @@ This file is the common instruction entrypoint for **every** harness.
   `cmake --build Overstudy/build -j1` (one job: the sandbox has little memory).
 - **Asset pipeline**: Blender 4.3 headless + generator scripts write GLB; PSX look rules in
   `.agents/skills/psx-*` and `Overstudy/design/HANDOFF-PSX.md`.
-- **Targets**: desktop (Raylib/Alpine + Xvfb captures) and Android APK (CI only; no local SDK).
+- **Targets**: three platforms from one tree — **Linux** (development, Raylib/Alpine +
+  Xvfb captures), **Windows** (MSVC, packaged as `overstudy.exe` + `assets/`) and
+  **Android** (APK, arm64 only; CI only, no local SDK). CI builds and validates all
+  three on every push: `.github/workflows/build.yml` (desktop matrix) and
+  `android.yml` (APK, published to Releases).
+- **Portability**: OS calls outside raylib go through `src/engine/plat.h` (mkdir,
+  popen/pclose, null device). Do not call `system("mkdir -p …")`, `popen`,
+  `clock_gettime` or `localtime_r` directly — they do not exist under MSVC.
 
 ## Project structure
 
