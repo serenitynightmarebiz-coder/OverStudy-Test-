@@ -986,7 +986,7 @@ void BeginPost() {
     if (shPost.id > 0 && !noPost) BeginShaderMode(shPost);
     Rectangle src = {0, 0, (float)rt.texture.width, (float)-rt.texture.height};
     Rectangle dst = {0, 0, (float)GetScreenWidth(), (float)GetScreenHeight()};
-    DrawTexturePro(rt.texture, src, dst, (Vector2){0, 0}, 0.0f, WHITE);
+    DrawTexturePro(rt.texture, src, dst, Vector2{0, 0}, 0.0f, WHITE);
     if (shPost.id > 0 && !noPost) EndShaderMode();
 }
 
