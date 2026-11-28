@@ -5,7 +5,12 @@ argument-hint: "[focus: full | coverage | consistency | engine | single-gdd path
 user-invocable: true
 allowed-tools: Read, Glob, Grep, Write, Task, AskUserQuestion
 agent: technical-director
+model: opus
 ---
+
+
+
+!`bash "${CLAUDE_SKILL_DIR}/../../hooks/yaml-helper.sh" resolve_config --keys automation,workflow`
 
 # Architecture Review
 
@@ -13,6 +18,9 @@ The architecture review validates that the complete body of architectural decisi
 covers all game design requirements, is internally consistent, and correctly targets
 the project's pinned engine version. It is the quality gate between Technical Setup
 and Pre-Production.
+
+**This skill spawns no agents.** Phase 5's engine specialist look runs here,
+from `references/lens-engine.md`.
 
 **Argument modes:**
 - **No argument / `full`**: Full review — all phases
@@ -27,6 +35,15 @@ and Pre-Production.
   stories and tests exist.
 
 ---
+
+Every `AskUserQuestion` call follows `.claude/docs/automation-modes.md`
+(collaborative asks always · guided major-only · autonomous logs and proceeds;
+`automation_always_ask` categories always prompt).
+
+**`workflow`** (see `.claude/docs/workflow-modes.md`):
+- `full` — full traceability matrix across all GDDs and all ADRs.
+- `standard` — reduced scope: architecture doc + critical ADRs only.
+- `minimal` — not applicable (no architecture doc required).
 
 ## Phase 1: Load Everything
 
@@ -396,7 +413,8 @@ If `docs/architecture/architecture.md` exists, validate it against GDDs:
 
 ## Phase 7: Output the Review Report
 
-```
+**Read `references/7-report.md` now and follow it** — this phase's steps are in that file, not here. Read it again if the conversation was compacted or resumed during this phase.
+
 ## Architecture Review Report
 Date: [date]
 Engine: [name + version]
@@ -495,14 +513,10 @@ RTM file format:
 [Full matrix rows from Phase 3b]
 
 ## Coverage Summary
-
-| Status | Count | % |
-|--------|-------|---|
-| COVERED — full chain complete | [N] | [%] |
-| MISSING test — story exists, no test | [N] | [%] |
-| NO STORY — ADR exists, not yet implemented | [N] | [%] |
-| NO ADR — architectural gap | [N] | [%] |
-| **Total requirements** | **[N]** | **100%** |
+- Total requirements: [N]
+- Covered: [X] ([%])
+- Partial: [Y]
+- Gaps: [Z]
 
 ## Uncovered Requirements (Priority Fix List)
 
@@ -582,12 +596,6 @@ The traceability index format:
 Last Updated: [date]
 Engine: [name + version]
 
-## Coverage Summary
-- Total requirements: [N]
-- Covered: [X] ([%])
-- Partial: [Y]
-- Gaps: [Z]
-
 ## Full Matrix
 [Complete traceability matrix from Phase 3]
 
@@ -647,9 +655,13 @@ If any spawned agent returns BLOCKED, errors, or fails to complete:
 
 ## Collaborative Protocol
 
+**Applies in `collaborative` mode (the default).** For `guided` and
+`autonomous` modes, see `.claude/docs/automation-modes.md` — the rules below
+describe what collaborative mode requires, not universal behavior.
+
 1. **Read silently** — do not narrate every file read
-2. **Show the matrix** — present the full traceability matrix before asking for
-   anything; let the user see the state
+2. **Show the matrix** — present the full traceability matrix before any write
+   approval; let the user see the state
 3. **Don't guess** — if a requirement is ambiguous, ask: "Is [X] a technical
    requirement or a design preference?"
 4. **Draft before approval** — always show the content that will be written (the

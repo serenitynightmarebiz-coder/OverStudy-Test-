@@ -4,13 +4,18 @@ description: "Run the critical path smoke test gate before QA hand-off. Executes
 argument-hint: "[sprint | quick | --platform pc|console|mobile|all]"
 user-invocable: true
 allowed-tools: Read, Glob, Grep, Bash, Write, AskUserQuestion
+model: sonnet
 ---
+
+
+
+!`bash "${CLAUDE_SKILL_DIR}/../../hooks/yaml-helper.sh" resolve_config --keys automation,workflow,qa.level,testing.strict`
 
 # Smoke Check
 
 This skill is the gate between "implementation done" and "ready for QA
 hand-off". It runs the automated test suite, checks for test coverage gaps,
-batch-verifies critical paths with the developer, and produces a PASS/FAIL
+batch-verifies critical paths with the person, and produces a PASS/FAIL
 report.
 
 The rule is simple: **a build that fails smoke check does not go to QA.**
@@ -19,6 +24,17 @@ Handing a broken build to QA wastes their time and demoralises the team.
 **Output:** `production/qa/smoke-[date].md`
 
 ---
+
+Every question follows `.claude/docs/automation-modes.md`
+(collaborative asks always · guided major-only · autonomous logs and proceeds;
+`automation_always_ask` categories always prompt).
+
+**`qa.level`**: at `minimal`, smoke-check is **optional** — if
+run, a FAIL is advisory and never blocks hand-off, and a project with no game
+tests is checked by its build, launch and critical paths alone (Phase 1 step 1); at `standard`, it is required
+before a phase transition; at `full`, before every commit. This sits in front of
+the Phase 6 `testing.strict.config` resolution (which only matters once a smoke run
+gates). Distinct axis from `workflow`.
 
 ## Parse Arguments
 
@@ -269,9 +285,8 @@ For any selected item, ask the user to briefly describe what failed before gener
 
 ## Phase 5: Generate Report
 
-Assemble the full smoke check report:
+**Read `references/5-report.md` now and follow it** — this phase's steps are in that file, not here. Read it again if the conversation was compacted or resumed during this phase.
 
-````markdown
 ## Smoke Check Report
 **Date**: [date]
 **Sprint**: [sprint name / number, or "Not identified"]
@@ -407,15 +422,19 @@ agent to begin manual verification."
 
 ## Collaborative Protocol
 
+**Applies in `collaborative` mode (the default).** For `guided` and
+`autonomous` modes, see `.claude/docs/automation-modes.md` — the rules below
+describe what collaborative mode requires, not universal behavior.
+
 - **Never treat NOT RUN as automatic FAIL** — record it as NOT RUN and let
-  the developer confirm status manually. Unconfirmed NOT RUN contributes to
-  PASS WITH WARNINGS, not FAIL.
+  the person confirm status manually. Unconfirmed NOT RUN yields **NOT
+  ASSESSED**, not FAIL — and not a pass verdict either.
 - **Never auto-fix failures** — report them and state what must be resolved.
   Do not attempt to edit source code or test files.
 - **PASS WITH WARNINGS does not block QA hand-off** — it records advisory
   gaps for `/story-done` to follow up on.
 - **`quick` argument** skips Phase 3 (coverage scan) and Phase 4 Batch 3.
   Use it for rapid re-checks after fixing a specific failure.
-- Use `AskUserQuestion` for all manual smoke check verification.
+- Ask with the question tool for all manual smoke check verification.
 - **Never write the report without asking** — Phase 6 requires explicit
   approval before any file is created.

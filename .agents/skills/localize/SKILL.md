@@ -5,7 +5,14 @@ argument-hint: "[scan|extract|validate|status|brief|cultural-review|vo-pipeline|
 user-invocable: true
 agent: localization-lead
 allowed-tools: Read, Glob, Grep, Write, Bash, Task, AskUserQuestion
+model: sonnet
 ---
+
+
+
+!`bash "${CLAUDE_SKILL_DIR}/../../hooks/yaml-helper.sh" resolve_config --keys automation`
+
+
 
 # Localization Pipeline
 
@@ -31,9 +38,13 @@ If no subcommand is provided, output usage and stop. Verdict: **FAIL** — missi
 
 ---
 
+Every `AskUserQuestion` call follows `.claude/docs/automation-modes.md`
+(collaborative asks always · guided major-only · autonomous logs and proceeds;
+`automation_always_ask` categories always prompt).
+
 ## Phase 2A: Scan Mode
 
-Search `src/` for hardcoded user-facing strings:
+Search the **code root** (resolve per `.claude/docs/code-root-resolution.md`) for hardcoded user-facing strings. **If the code root is unresolved, report `NOT ASSESSED — code root unresolved` rather than zero hits.** Zero hits from an unresolved root reads as "nothing to localize", which is the failure this guards:
 
 - String literals in UI code not wrapped in a localization function (`tr()`, `Tr()`, `NSLocalizedString`, `GetText`, etc.)
 - Concatenated strings that should be parameterized
@@ -103,8 +114,16 @@ String freeze: [Active / Not yet called / Lifted]
 
 | Locale | Total | Translated | Missing | Stale | Coverage |
 |--------|-------|-----------|---------|-------|----------|
-| en (source) | [N] | [N] | 0 | 0 | 100% |
+| en (source) | [N] | [N] | [N] | [N] | [N]% |
 | [locale] | [N] | [N] | [N] | [N] | [X]% |
+
+> **Every cell above is a count you must take from the string table — including
+> the source row.** Do not pre-fill the source locale as `100%`: that asserts a
+> result before counting, and on a project with no `assets/data/strings/` it
+> produces a coverage report for a table that does not exist. If the string table
+> is absent, the whole status output is
+> **`NOT ASSESSED — no string table found`**, not a matrix of zeros with a
+> confident source row.
 
 ### Issues
 - [N] hardcoded strings found in source code (run /localize scan)
@@ -124,7 +143,9 @@ Generate a translator context briefing document. This document is sent to the
 external translation team or localisation vendor alongside the string table export.
 
 Read:
-- `design/gdd/` — extract game genre, tone, setting, character names
+- `design/gdd/` — extract game genre, tone, setting, character names. Read the
+  GDDs by section: find the headings you need with the Grep tool (pattern `^#`,
+  content mode) and Read those ranges with offset and limit.
 - `assets/data/strings/strings-en.json` — the source string table
 - Any existing lore or narrative documents in `design/narrative/`
 
@@ -351,11 +372,11 @@ If [A]: Write `production/localization/freeze-status.md`:
 
 ### freeze lift
 
-If argument includes `lift`: update `freeze-status.md` Status to `LIFTED`, record the reason and date. Warn: "Lifting the freeze requires re-translation of all modified strings. Notify the translation team."
+If argument includes `lift`: ask "May I update `freeze-status.md` to LIFTED?", then set its Status to `LIFTED` and record the reason and date. Warn: "Lifting the freeze requires re-translation of all modified strings. Notify the translation team."
 
 ### freeze check (auto-integrated into extract)
 
-When `extract` mode finds new or modified strings and `freeze-status.md` shows Status: ACTIVE — append the new keys to `## Post-Freeze Changes` and warn:
+When `extract` mode finds new or modified strings and `freeze-status.md` shows Status: ACTIVE — name `freeze-status.md` in extract's own "May I write" question, append the new keys to its `## Post-Freeze Changes` on approval, and warn:
 > "⚠️ String freeze is active. [N] new/modified strings have been added. These are freeze violations. Notify your localization vendor before proceeding."
 
 ---
@@ -386,7 +407,7 @@ Output a QA verdict per locale:
 ```
 ## Localization QA Verdict — [Locale]
 
-**Status**: PASS / PASS WITH CONDITIONS / FAIL
+**Status**: PASS / PASS WITH CONDITIONS / NOT ASSESSED / FAIL
 **Reviewed by**: localization-lead
 **Date**: [date]
 
@@ -404,9 +425,17 @@ Output a QA verdict per locale:
 [ ] Producer approves shipping [Locale]
 ```
 
+First match wins: **FAIL** if any BLOCKING finding is open; else **NOT ASSESSED**
+if a check could not run — the checks are playthrough-based, so a locale nobody
+has played in-game (or whose translations were not delivered) cannot pass on the
+string tables alone; name each check that did not run; else **PASS WITH
+CONDITIONS** if conditions remain; else **PASS**. NOT ASSESSED outranks both
+pass values — an unplayed locale has not passed — and ranks below FAIL, so an
+open BLOCKING finding is never buried behind it.
+
 Ask: "May I write this localization QA report to `production/localization/loc-qa-[locale]-[date].md`?"
 
-**Gate integration**: The Polish → Release gate requires a PASS or PASS WITH CONDITIONS verdict for every locale being shipped. A FAIL blocks release for that locale only — other locales may still proceed if their QA passes.
+**Gate integration**: At `workflow: full`, the Polish → Release gate requires a PASS or PASS WITH CONDITIONS verdict for every translated locale being shipped (recommended at `standard`; dropped at `minimal`). A FAIL blocks release for that locale only — other locales may still proceed if their QA passes. A NOT ASSESSED locale has not passed: its QA did not run.
 
 ---
 

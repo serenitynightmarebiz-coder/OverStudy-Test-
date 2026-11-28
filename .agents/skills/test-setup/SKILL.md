@@ -4,7 +4,18 @@ description: "Scaffold the test framework and CI/CD pipeline for the project's e
 argument-hint: "[force]"
 user-invocable: true
 allowed-tools: Read, Glob, Grep, Bash, Write
+model: sonnet
 ---
+
+
+
+!`bash "${CLAUDE_SKILL_DIR}/../../hooks/yaml-helper.sh" resolve_config --keys automation,workflow,qa.level`
+
+**Automation mode**: Resolve `modes.automation` (`project.local.yaml` →
+`project.yaml` → default `collaborative`). Every question and
+every file write follows `.claude/docs/automation-modes.md`
+(collaborative asks always · guided major-only · autonomous logs and proceeds;
+`automation_always_ask` categories always prompt).
 
 # Test Setup
 
@@ -49,9 +60,8 @@ Only create files that are missing.
 
 ## Phase 2: Present Plan
 
-Based on the engine detected and the existing state, present a plan:
+**Read `references/2-plan.md` now and follow it** — this phase's steps are in that file, not here. Read it again if the conversation was compacted or resumed during this phase.
 
-```
 ## Test Setup Plan — [Engine]
 
 I will create the following (skipping any that already exist):

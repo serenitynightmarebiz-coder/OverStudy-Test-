@@ -4,9 +4,30 @@ description: "Configure the project's game engine and version. Pins the engine i
 argument-hint: "[engine: godot|unity|unreal|threejs|pixijs] | [engine version] | refresh | upgrade [old-version] [new-version] | no args for guided selection"
 user-invocable: true
 allowed-tools: Read, Glob, Grep, Write, Edit, WebSearch, WebFetch, Task, AskUserQuestion
+model: sonnet
 ---
 
+
+
+# Engine Setup
+
 When this skill is invoked:
+
+!`bash "${CLAUDE_SKILL_DIR}/../../hooks/yaml-helper.sh" resolve_config --keys workflow`
+
+**Tier awareness.** The `workflow` tier resolved above governs which design
+artifact this skill expects and the finish path it recommends in §12:
+- **`minimal`** — the design artifact is the one-page `design/game-brief.md`
+  (no GDDs, systems decomposition, or per-system design at this tier).
+  `/setup-engine` runs *first* in the minimal path, so a missing brief here is
+  normal, not a gap. The finish path is the 4-step floor.
+- **`standard` / `full`** — the design artifact is `design/gdd/game-concept.md`
+  and the finish path is the full pipeline.
+
+If the block did not render (shell preprocessing disabled), assume `minimal` (the default).
+
+Ask with the question tool. Without one, list the options numbered and end your turn
+to wait. A skipped or dismissed question is not an answer: ask again in plain text.
 
 ## 1. Parse Arguments
 
@@ -284,121 +305,28 @@ Also populate the `## Engine Specialists` section in `technical-preferences.md` 
 **For Unity:**
 ```markdown
 ## Engine Specialists
-- **Primary**: unity-specialist
-- **Language/Code Specialist**: unity-specialist (C# review — primary covers it)
-- **Shader Specialist**: unity-shader-specialist (Shader Graph, HLSL, URP/HDRP materials)
-- **UI Specialist**: unity-ui-specialist (UI Toolkit UXML/USS, UGUI Canvas, runtime UI)
-- **Additional Specialists**: unity-dots-specialist (ECS, Jobs system, Burst compiler), unity-addressables-specialist (asset loading, memory management, content catalogs)
-- **Routing Notes**: Invoke primary for architecture and general C# code review. Invoke DOTS specialist for any ECS/Jobs/Burst code. Invoke shader specialist for rendering and visual effects. Invoke UI specialist for all interface implementation. Invoke Addressables specialist for asset management systems.
+- **Primary**: godot-specialist
+- **GDScript Specialist**: godot-gdscript-specialist (.gd files — gameplay/UI scripts)
+- **C# Specialist**: godot-csharp-specialist (.cs files — performance-critical systems)
+- **Shader Specialist**: godot-shader-specialist (.gdshader files, VisualShader resources)
+- **UI Specialist**: godot-specialist (no dedicated UI specialist — primary covers all UI)
+- **Additional Specialists**: godot-gdextension-specialist (GDExtension / native C++ bindings only)
+- **Routing Notes**: Invoke primary for cross-language architecture decisions and which systems belong in which language. Invoke GDScript specialist for .gd files. Invoke C# specialist for .cs files and .csproj management. Prefer signals over direct cross-language method calls at the boundary.
 
 ### File Extension Routing
 
 | File Extension / Type | Specialist to Spawn |
 |-----------------------|---------------------|
-| Game code (.cs files) | unity-specialist |
-| Shader / material files (.shader, .shadergraph, .mat) | unity-shader-specialist |
-| UI / screen files (.uxml, .uss, Canvas prefabs) | unity-ui-specialist |
-| Scene / prefab / level files (.unity, .prefab) | unity-specialist |
-| Native extension / plugin files (.dll, native plugins) | unity-specialist |
-| General architecture review | unity-specialist |
+| Game code (.gd files) | godot-gdscript-specialist |
+| Game code (.cs files) | godot-csharp-specialist |
+| Cross-language boundary decisions | godot-specialist |
+| Shader / material files (.gdshader, VisualShader) | godot-shader-specialist |
+| UI / screen files (Control nodes, CanvasLayer) | godot-specialist |
+| Scene / prefab / level files (.tscn, .tres) | godot-specialist |
+| Project config (.csproj, NuGet) | godot-csharp-specialist |
+| Native extension / plugin files (.gdextension, C++) | godot-gdextension-specialist |
+| General architecture review | godot-specialist |
 ```
-
-**For Unreal:**
-```markdown
-## Engine Specialists
-- **Primary**: unreal-specialist
-- **Language/Code Specialist**: ue-blueprint-specialist (Blueprint graphs) or unreal-specialist (C++)
-- **Shader Specialist**: unreal-specialist (no dedicated shader specialist — primary covers materials)
-- **UI Specialist**: ue-umg-specialist (UMG widgets, CommonUI, input routing, widget styling)
-- **Additional Specialists**: ue-gas-specialist (Gameplay Ability System, attributes, gameplay effects), ue-replication-specialist (property replication, RPCs, client prediction, netcode)
-- **Routing Notes**: Invoke primary for C++ architecture and broad engine decisions. Invoke Blueprint specialist for Blueprint graph architecture and BP/C++ boundary design. Invoke GAS specialist for all ability and attribute code. Invoke replication specialist for any multiplayer or networked systems. Invoke UMG specialist for all UI implementation.
-
-### File Extension Routing
-
-| File Extension / Type | Specialist to Spawn |
-|-----------------------|---------------------|
-| Game code (.cpp, .h files) | unreal-specialist |
-| Shader / material files (.usf, .ush, Material assets) | unreal-specialist |
-| UI / screen files (.umg, UMG Widget Blueprints) | ue-umg-specialist |
-| Scene / prefab / level files (.umap, .uasset) | unreal-specialist |
-| Native extension / plugin files (Plugin .uplugin, modules) | unreal-specialist |
-| Blueprint graphs (.uasset BP classes) | ue-blueprint-specialist |
-| General architecture review | unreal-specialist |
-```
-
-**For Three.js (Web 3D):**
-```markdown
-## Engine Specialists
-- **Primary**: threejs-specialist
-- **Language/Code Specialist**: threejs-specialist (TS/JS scene + render-loop code — primary covers it)
-- **Shader Specialist**: webgl-shader-specialist (GLSL/WebGL, ShaderMaterial, post-processing)
-- **UI Specialist**: ui-programmer (DOM/HTML UI overlays — the 3D layer reads state and emits events)
-- **Additional Specialists**: web3d-asset-pipeline (glTF/GLB, Draco/KTX2/Meshopt, LODs, Spline export)
-- **Routing Notes**: Invoke primary for scene graph, cameras, lights, meshes, the render loop, and R3F integration. Invoke shader specialist for any non-trivial GLSL. Invoke asset pipeline for model/texture compression and export. The 3D layer never owns app/game state — coordinate with gameplay-programmer / ui-programmer.
-
-### File Extension Routing
-
-| File Extension / Type | Specialist to Spawn |
-|-----------------------|---------------------|
-| Scene / render-loop code (src/scenes/**, .ts/.js) | threejs-specialist |
-| Shader files (src/shaders/**, .glsl/.vert/.frag) | webgl-shader-specialist |
-| 3D assets (assets/3d/**, .gltf/.glb, textures) | web3d-asset-pipeline |
-| UI / screen files (DOM/HTML overlays) | ui-programmer |
-| General architecture review | threejs-specialist |
-```
-
-**For PixiJS (Web 2D):**
-```markdown
-## Engine Specialists
-- **Primary**: pixijs-specialist
-- **Language/Code Specialist**: pixijs-specialist (TS/JS stage + ticker code — primary covers it)
-- **Shader Specialist**: webgl-shader-specialist (custom 2D filters / GLSL)
-- **UI Specialist**: ui-programmer (DOM/HTML UI overlays)
-- **Additional Specialists**: (none — standalone 2D track)
-- **Routing Notes**: Invoke primary for the stage/container graph, sprites, textures/atlases, the ticker loop, filters, and 2D performance (batching, atlasing, BitmapText). Co-develop complex GLSL filters with the shader specialist. The render layer reads state and emits events — coordinate with gameplay-programmer / ui-programmer.
-
-### File Extension Routing
-
-| File Extension / Type | Specialist to Spawn |
-|-----------------------|---------------------|
-| Stage / ticker code (.ts/.js) | pixijs-specialist |
-| Custom 2D filter shaders (.glsl/.frag) | webgl-shader-specialist |
-| UI / screen files (DOM/HTML overlays) | ui-programmer |
-| General architecture review | pixijs-specialist |
-```
-
-**For Phaser (Web 2D games):**
-```markdown
-## Engine Specialists
-- **Primary**: phaser-specialist
-- **Language/Code Specialist**: phaser-specialist (TS/JS scene + game code — primary covers it)
-- **Shader Specialist**: webgl-shader-specialist (custom filters / RenderNodes / GLSL)
-- **UI Specialist**: ui-programmer (DOM/HTML UI overlays)
-- **Additional Specialists**: web2d-asset-pipeline (spritesheets/atlases, Spine, compressed 2D textures)
-- **Routing Notes**: Invoke primary for scenes, GameConfig, physics (Arcade/Matter), input, tilemaps, animation/tweens, cameras, and the v4 Filter system. Keep gameplay rules in systems outside scenes (scenes are thin view adapters). Co-develop custom filters with the shader specialist; request assets from web2d-asset-pipeline.
-
-### File Extension Routing
-
-| File Extension / Type | Specialist to Spawn |
-|-----------------------|---------------------|
-| Scene / game code (.ts/.js) | phaser-specialist |
-| Custom filter shaders (.glsl/.frag, RenderNodes) | webgl-shader-specialist |
-| Tilemaps (.tmj/.tmx, Tiled) | phaser-specialist |
-| Spritesheets / atlases / audio assets | web2d-asset-pipeline |
-| UI / screen files (DOM/HTML overlays) | ui-programmer |
-| General architecture review | phaser-specialist |
-```
-
-### Collaborative Step
-Present the filled-in preferences to the user. For Godot, include the chosen language and note where the full naming conventions and routing tables live:
-> "Here are the default technical preferences for [engine] ([language if Godot]). The naming conventions and specialist routing are in Appendix A of this skill — I'll apply the [GDScript/C#/Both] variant. Want to customize any of these, or shall I save the defaults?"
-
-For all other engines, present the defaults directly without referencing the appendix.
-
-Wait for approval before writing the file.
-
----
-
 ## 6. Determine Knowledge Gap
 
 Check whether the engine version is likely beyond the LLM's training data.
@@ -504,6 +432,9 @@ Godot to Unity), update it.
 
 ## 9. Update Agent Instructions
 
+On Web there is no engine specialist agent: skip this section and say so
+(`references/web.md`, W7).
+
 Ask: "May I add a Version Awareness section to the engine specialist agent files?" before making any edits.
 
 For the chosen engine's specialist agents, verify they have a
@@ -514,7 +445,7 @@ The section should instruct the agent to:
 1. Read `docs/engine-reference/<engine>/VERSION.md`
 2. Check deprecated APIs before suggesting code
 3. Check breaking changes for relevant version transitions
-4. Use WebSearch to verify uncertain APIs
+4. Search the web to verify uncertain APIs
 
 ---
 
@@ -669,12 +600,15 @@ Verdict: **COMPLETE** — engine configured and reference docs populated.
 
 ## Guardrails
 
-- NEVER guess an engine version — always verify via WebSearch or user confirmation
-- NEVER overwrite existing reference docs without asking — append or update
+- Check the engine version (web search or the user's word): a guessed pin breaks APIs
+- `project.yaml` is the primary config store. Always dual-write engine
+  config to BOTH `project.yaml` (primary) and `technical-preferences.md` (legacy
+  mirror). If the two ever diverge, `project.yaml` is authoritative.
+- Ask before overwriting reference docs (they hold checked notes); append or update
 - If reference docs already exist for a different engine, ask before replacing
-- Always show the user what you're about to change before making AGENTS.md edits
-- If WebSearch returns ambiguous results, show the user and let them decide
-- When the user chose **GDScript**: copy the GDScript AGENTS.md template from Appendix A1 exactly. NEVER add "C++ via GDExtension" to the Language field. GDScript projects may use GDExtension, but it is not a primary project language. The `godot-gdextension-specialist` in the routing table is available for when native extensions are needed — it does not make C++ a project language.
+- Always show the user what you're about to change before making CLAUDE.md edits
+- If a web search returns ambiguous results, show the user and let them decide
+- When the user chose **GDScript**: copy the GDScript CLAUDE.md template from **A1** in `references/godot-language-config.md` exactly. Do not add "C++ via GDExtension" to the Language field. GDScript projects may use GDExtension, but it is not a primary project language. The `godot-gdextension-specialist` in the routing table is available for when native extensions are needed — it does not make C++ a project language.
 
 ---
 
@@ -743,71 +677,18 @@ Use GDScript conventions for `.gd` files and C# conventions for `.cs` files. Mix
 
 **GDScript:**
 ```markdown
-## Engine Specialists
-- **Primary**: godot-specialist
-- **Language/Code Specialist**: godot-gdscript-specialist (all .gd files)
-- **Shader Specialist**: godot-shader-specialist (.gdshader files, VisualShader resources)
-- **UI Specialist**: godot-specialist (no dedicated UI specialist — primary covers all UI)
-- **Additional Specialists**: godot-gdextension-specialist (GDExtension / native C++ bindings only)
-- **Routing Notes**: Invoke primary for architecture decisions, ADR validation, and cross-cutting code review. Invoke GDScript specialist for code quality, signal architecture, static typing enforcement, and GDScript idioms. Invoke shader specialist for material design and shader code. Invoke GDExtension specialist only when native extensions are involved.
+## 4. Update CLAUDE.md Technology Stack
 
-### File Extension Routing
+**Read `references/4-claude-md-stack.md` now and follow it** — this phase's steps are in that file, not here. Read it again if the conversation was compacted or resumed during this phase.
 
-| File Extension / Type | Specialist to Spawn |
-|-----------------------|---------------------|
-| Game code (.gd files) | godot-gdscript-specialist |
-| Shader / material files (.gdshader, VisualShader) | godot-shader-specialist |
-| UI / screen files (Control nodes, CanvasLayer) | godot-specialist |
-| Scene / prefab / level files (.tscn, .tres) | godot-specialist |
-| Native extension / plugin files (.gdextension, C++) | godot-gdextension-specialist |
-| General architecture review | godot-specialist |
-```
+## 5.5 Populate `project.yaml` (Primary Config Store)
 
-**C#:**
-```markdown
-## Engine Specialists
-- **Primary**: godot-specialist
-- **Language/Code Specialist**: godot-csharp-specialist (all .cs files)
-- **Shader Specialist**: godot-shader-specialist (.gdshader files, VisualShader resources)
-- **UI Specialist**: godot-specialist (no dedicated UI specialist — primary covers all UI)
-- **Additional Specialists**: godot-gdextension-specialist (GDExtension / native C++ bindings only)
-- **Routing Notes**: Invoke primary for architecture decisions, ADR validation, and cross-cutting code review. Invoke C# specialist for code quality, [Signal] delegate patterns, [Export] attributes, .csproj management, and C#-specific Godot idioms. Invoke shader specialist for material design and shader code. Invoke GDExtension specialist only when native C++ plugins are involved.
+**Read `references/5.5-project-yaml.md` now and follow it** — this phase's steps are in that file, not here. Read it again if the conversation was compacted or resumed during this phase.
 
-### File Extension Routing
+## 7.5 Scaffold the Engine Project
 
-| File Extension / Type | Specialist to Spawn |
-|-----------------------|---------------------|
-| Game code (.cs files) | godot-csharp-specialist |
-| Shader / material files (.gdshader, VisualShader) | godot-shader-specialist |
-| UI / screen files (Control nodes, CanvasLayer) | godot-specialist |
-| Scene / prefab / level files (.tscn, .tres) | godot-specialist |
-| Project config (.csproj, NuGet) | godot-csharp-specialist |
-| Native extension / plugin files (.gdextension, C++) | godot-gdextension-specialist |
-| General architecture review | godot-specialist |
-```
+**Read `references/7.5-scaffold.md` now and follow it** — this phase's steps are in that file, not here. Read it again if the conversation was compacted or resumed during this phase.
 
-**Both — GDScript + C#:**
-```markdown
-## Engine Specialists
-- **Primary**: godot-specialist
-- **GDScript Specialist**: godot-gdscript-specialist (.gd files — gameplay/UI scripts)
-- **C# Specialist**: godot-csharp-specialist (.cs files — performance-critical systems)
-- **Shader Specialist**: godot-shader-specialist (.gdshader files, VisualShader resources)
-- **UI Specialist**: godot-specialist (no dedicated UI specialist — primary covers all UI)
-- **Additional Specialists**: godot-gdextension-specialist (GDExtension / native C++ bindings only)
-- **Routing Notes**: Invoke primary for cross-language architecture decisions and which systems belong in which language. Invoke GDScript specialist for .gd files. Invoke C# specialist for .cs files and .csproj management. Prefer signals over direct cross-language method calls at the boundary.
+## 8. Verify the CLAUDE.md Import
 
-### File Extension Routing
-
-| File Extension / Type | Specialist to Spawn |
-|-----------------------|---------------------|
-| Game code (.gd files) | godot-gdscript-specialist |
-| Game code (.cs files) | godot-csharp-specialist |
-| Cross-language boundary decisions | godot-specialist |
-| Shader / material files (.gdshader, VisualShader) | godot-shader-specialist |
-| UI / screen files (Control nodes, CanvasLayer) | godot-specialist |
-| Scene / prefab / level files (.tscn, .tres) | godot-specialist |
-| Project config (.csproj, NuGet) | godot-csharp-specialist |
-| Native extension / plugin files (.gdextension, C++) | godot-gdextension-specialist |
-| General architecture review | godot-specialist |
-```
+**Read `references/8-verify.md` now and follow it** — this phase's steps are in that file, not here. Read it again if the conversation was compacted or resumed during this phase.

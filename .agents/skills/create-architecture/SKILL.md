@@ -5,7 +5,15 @@ argument-hint: "[focus-area: full | layers | data-flow | api-boundaries | adr-au
 user-invocable: true
 allowed-tools: Read, Glob, Grep, Write, Bash, AskUserQuestion, Task
 agent: technical-director
+model: sonnet
 ---
+
+
+
+!`bash "${CLAUDE_SKILL_DIR}/../../hooks/yaml-helper.sh" resolve_config --keys review_mode,automation,workflow,docs.density`
+
+Resolved above — use as-is; `--review` overrides `review_mode`. No block →
+defaults in `.claude/docs/config-resolution.md`.
 
 # Create Architecture
 
@@ -16,12 +24,24 @@ It sits between design and implementation, and must exist before sprint planning
 **Distinct from `/architecture-decision`**: ADRs record individual point decisions.
 This skill creates the whole-system blueprint that gives ADRs their context.
 
-Resolve the review mode (once, store for all gate spawns this run):
-1. If `--review [full|lean|solo]` was passed → use that
-2. Else read `production/review-mode.txt` → use that value
-3. Else → default to `lean`
+See `.claude/docs/director-gates.md` for the full check pattern. Individual gate definitions live in `.claude/docs/director-gates/[gate-id].md` — the spawned agent reads its own gate file; do not read it in the parent session.
 
-See `.agents/docs/director-gates.md` for the full check pattern.
+Every `AskUserQuestion` call follows `.claude/docs/automation-modes.md`
+(collaborative asks always · guided major-only · autonomous logs and proceeds;
+`automation_always_ask` categories always prompt).
+
+**`docs.density`** — it controls per-section *depth*, where `workflow`
+controls which sections exist. `modes.rigor` sets both together; set
+`docs.density` explicitly to vary depth alone: `terse` (the default, via `rigor: minimal`) = layer diagrams + decision bullets,
+no essays; `balanced` = diagrams + paragraph explanations of layer choices
+(`rigor: standard`); `thorough` = full prose with rationale, trade-offs, and alternatives
+considered per layer. Apply it to every section you author.
+
+**`workflow`** (see `.claude/docs/workflow-modes.md`):
+- `full` — full architecture: all layers, module ownership, data flow, API
+  boundaries, full ADR audit.
+- `standard` — simplified: system layer map + critical ADR list only.
+- `minimal` — not required. Can still be run voluntarily.
 
 **Argument modes:**
 - **No argument / `full`**: Full guided walkthrough — all sections, start to finish
@@ -438,6 +458,10 @@ Omit this section entirely if there are no open QQs.
 
 ## Collaborative Protocol
 
+**Applies in `collaborative` mode (the default).** For `guided` and
+`autonomous` modes, see `.claude/docs/automation-modes.md` — the rules below
+describe what collaborative mode requires, not universal behavior.
+
 This skill follows the collaborative design principle at every phase:
 
 1. **Load context silently** — do not narrate file reads
@@ -449,8 +473,13 @@ This skill follows the collaborative design principle at every phase:
    sufficient. Use the structured tool with labeled options [A]/[B]/[C] (write now /
    show full draft first / not yet). For multi-file changesets, list every file
    and what changes, then ask once grouped — not separate plain-text asks per file.
-6. **Incremental writing** — write each approved section immediately; do not
-   accumulate everything and write at the end. This survives session crashes.
+6. **One write, after every section is approved** — the document is written once,
+   at Phase 7; Phase 7b's Step 4 only updates its Document Status, after its own
+   ask. Record each approved section's decisions in
+   `production/session-state/active.md` as you go, so a crash loses no decision.
+   A revision that Phase 7b forces is written the same way — once, after its
+   re-drafted sections are approved — and an update (Phase 0e) writes only the
+   sections it chose.
 
 Never make a binding architectural decision without user input. If the user is
 unsure, present 2-4 options with pros/cons before asking them to decide.

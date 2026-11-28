@@ -7,8 +7,25 @@ allowed-tools: Read, Glob, Grep, Bash, Write
 context: |
   !git log --oneline -30 2>/dev/null
   !git tag --list --sort=-v:refname 2>/dev/null | head -5
+disable-model-invocation: true
+model: sonnet
 ---
 
+
+
+# /changelog — old name of /write-changelog
+
+Several AI tools keep `/changelog` for a command of their own, so this skill is now
+`/write-changelog`.
+
+1. Print this line exactly, as the first line of your reply:
+
+   /changelog is now /write-changelog. Running /write-changelog.
+
+2. Run the `write-changelog` skill with the Skill tool, passing these arguments unchanged
+   (none, if this is empty): $ARGUMENTS
+
+Do nothing else here: `/write-changelog` does the work.
 ## Phase 1: Parse Arguments
 
 Read the argument for the target version or sprint number. If a version is given, use the corresponding git tag. If a sprint number is given, use the sprint date range.
@@ -59,53 +76,6 @@ Sprint(s): [Sprint numbers covered]
 Commits: [Count] ([first-hash]..[last-hash])
 
 ## New Features
-- [Feature Name] -- [Technical description, affected systems]
-  - Commits: [hash1], [hash2]
-  - Owner: [who implemented it]
-  - Design doc: [link if applicable]
-
-## Improvements
-- [Improvement] -- [What changed technically and why]
-  - Commits: [hashes]
-  - Owner: [who]
-
-## Bug Fixes
-- [BUG-ID] [Description of bug and root cause]
-  - Fix: [What was changed]
-  - Commits: [hashes]
-  - Owner: [who]
-
-## Balance Changes
-- [What was tuned] -- [Old value -> New value] -- [Design intent]
-  - Owner: [who]
-
-## Technical Debt / Refactoring
-- [What was cleaned up and why]
-  - Commits: [hashes]
-
-## Miscellaneous
-- [Change that didn't fit other categories, or vague commit message]
-  - Commits: [hashes]
-
-## Known Issues
-- [Issue description] -- [Severity] -- [ETA for fix if known]
-
-## Metrics
-- Total commits: [N]
-- Files changed: [N]
-- Lines added: [N]
-- Lines removed: [N]
-- Commits without task reference: [N]
-```
-
----
-
-## Phase 5: Generate Player-Facing Changelog
-
-```markdown
-# What is New in [Version]
-
-## New Features
 - **[Feature Name]**: [Player-friendly description of what they can now do
   and why it is exciting. Focus on the experience, not the implementation.]
 
@@ -123,6 +93,14 @@ Commits: [Count] ([first-hash]..[last-hash])
   Example: "Healing potions now restore 50 HP (up from 30) -- we felt
   players needed more recovery options in late-game encounters."]
 
+## Technical Debt / Refactoring
+- [What was cleaned up and why]
+  - Commits: [hashes]
+
+## Miscellaneous
+- [Change that didn't fit other categories, or vague commit message]
+  - Commits: [hashes]
+
 ## Known Issues
 - We are aware of [issue description in player terms] and are working on a
   fix. [Workaround if one exists.]
@@ -133,6 +111,21 @@ Report issues at [link].
 ```
 
 ---
+
+## Metrics
+- Total commits: [N]
+- Files changed: [N]
+- Lines added: [N]
+- Lines removed: [N]
+- Commits without task reference: [N]
+```
+
+---
+
+## Phase 5: Generate Player-Facing Changelog
+
+```markdown
+# What is New in [Version]
 
 ## Phase 6: Output
 

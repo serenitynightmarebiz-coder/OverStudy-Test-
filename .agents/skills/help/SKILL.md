@@ -6,18 +6,25 @@ user-invocable: true
 allowed-tools: Read, Glob, Grep
 context: |
   !echo "=== Live Project State ===" && echo "Stage: $(cat production/stage.txt 2>/dev/null | tr -d '[:space:]' || echo 'not set')" && echo "Latest sprint: $(ls -t production/sprints/*.md 2>/dev/null | head -1 || echo 'none')" && echo "Session state: $(head -5 production/session-state/active.md 2>/dev/null || echo 'none')"
+disable-model-invocation: true
+model: haiku
 ---
 
-# Studio Help — What Do I Do Next?
 
-This skill is read-only — it reports findings but writes no files.
 
-This skill figures out exactly where you are in the game development pipeline and
-tells you what comes next. It is **lightweight** — not a full audit. For a full
-gap analysis, use `/project-stage-detect`.
+# /help — old name of /next-step
 
----
+Most AI tools keep `/help` for a command of their own, so this skill is now
+`/next-step`.
 
+1. Print this line exactly, as the first line of your reply:
+
+   /help is now /next-step. Running /next-step.
+
+2. Run the `next-step` skill with the Skill tool, passing these arguments unchanged
+   (none, if this is empty): $ARGUMENTS
+
+Do nothing else here: `/next-step` does the work.
 ## Step 1: Read the Catalog
 
 Read `.agents/docs/workflow-catalog.yaml`. This is the authoritative list of all

@@ -4,7 +4,14 @@ description: "Scan all GDDs against the entity registry to detect cross-document
 argument-hint: "[full | since-last-review | entity:<name> | item:<name>]"
 user-invocable: true
 allowed-tools: Read, Glob, Grep, Write, Edit, Bash, AskUserQuestion
+model: sonnet
 ---
+
+
+
+!`bash "${CLAUDE_SKILL_DIR}/../../hooks/yaml-helper.sh" resolve_config --keys automation,workflow,system_overrides`
+
+
 
 # Consistency Check
 
@@ -27,6 +34,19 @@ catches too late.
 
 ---
 
+Every `AskUserQuestion` call follows `.claude/docs/automation-modes.md`
+(collaborative asks always · guided major-only · autonomous logs and proceeds;
+`automation_always_ask` categories always prompt).
+
+**`workflow`** (see `.claude/docs/workflow-modes.md`), applied per GDD at its
+**effective** tier — the `system_overrides` row for that GDD's system (its
+filename stem) when the block lists one, else the project value:
+- `full` — full entity-registry cross-check against all GDD sections.
+- `standard` — cross-check against the required sections only. The report's
+  Scope line says so, and each value stated for a registered name outside those
+  sections is listed as not checked at this tier (Phase 3 applies this).
+- `minimal` — not meaningful (no GDDs to check).
+
 ## Phase 1: Parse Arguments and Load Registry
 
 **Modes:**
@@ -45,7 +65,8 @@ If the file does not exist or has no entries:
 > "Entity registry is empty. Run `/design-system` to write GDDs — the registry
 > is populated automatically after each GDD is completed. Nothing to check yet."
 
-Stop and exit.
+Verdict: **NOT ASSESSED — entity registry empty**. Stop: nothing was compared,
+so there is no PASS to give and nothing to write.
 
 Build four lookup tables from the registry:
 - **entity_map**: `{ name → { source, attributes, referenced_by } }`
@@ -59,6 +80,11 @@ Registry loaded: [N] entities, [N] items, [N] formulas, [N] constants
 Scope: [full | since-last-review | entity:name]
 ```
 
+For `entity:<name>` or `item:<name>`, if the registry has no entry by that name
+the verdict is **NOT ASSESSED — `<name>` is not in the registry**: list the
+closest registered names and stop. Checking an unregistered name compares
+nothing, and that is not a PASS.
+
 ---
 
 ## Phase 2: Locate In-Scope GDDs
@@ -67,8 +93,11 @@ Scope: [full | since-last-review | entity:name]
 Glob pattern="design/gdd/*.md"
 ```
 
-Exclude: `game-concept.md`, `systems-index.md`, `game-pillars.md` — these are
-not system GDDs.
+Exclude the docs that live in `design/gdd/` but are not system GDDs:
+`game-concept.md`, `systems-index.md`, `game-pillars.md`, `gameplay-tags.md`,
+`entity-registry.md`, `fixture-swap-ledger.md`, `sound-bible.md` and any
+`gdd-cross-review-*.md` (the report `/review-all-gdds` writes here). The entity
+registry itself is `design/registry/entities.yaml`, outside this glob.
 
 For `since-last-review` mode:
 ```bash
@@ -77,7 +106,10 @@ git log --name-only --pretty=format: -- design/gdd/ | grep "\.md$" | sort -u
 Limit to GDDs modified since the most recent `design/gdd/gdd-cross-review-*.md`
 file's creation date.
 
-Report the in-scope GDD list before scanning.
+Report the in-scope GDD list before scanning. **If the list is empty** — no system
+GDDs exist, or `since-last-review` found none changed — the verdict is
+**NOT ASSESSED — no GDDs in scope**: say which filter produced zero, and stop.
+A scan of nothing finds no conflicts, and that is not a PASS.
 
 ---
 
@@ -90,6 +122,19 @@ context (-C 3 lines).
 This is the core optimization: instead of reading 10 GDDs × 400 lines each
 (4,000 lines), you grep 50 entity names × 10 GDDs (50 targeted searches,
 each returning ~10 lines on a hit).
+
+**In a GDD whose effective tier is `standard`, compare only hits under a
+required section.** The effective tier is per GDD: `system_overrides.<stem>`
+replaces the project tier for that GDD in either direction (a `full` row makes
+every section compared). Grep each such GDD once for `^## ` to get its headings
+and line numbers, and file every name hit under the nearest heading above it:
+only hits under Overview, Detailed Rules / Detailed Design, Formulas, Edge
+Cases, Dependencies or Acceptance Criteria are compared — plus Tuning Knobs when
+`project.yaml` sets `workflow_overrides.tuning_knobs: true` (read that flag
+once; it only ever adds the section). Any other hit (Tuning Knobs without the
+flag, Player Fantasy, any other section) raises no finding and is not logged;
+list each one that states a value (name, GDD, section) on the report's
+`Not checked at this tier` line.
 
 ### 3a: Entity Scan
 
@@ -152,6 +197,9 @@ Read path="design/gdd/[conflicting_gdd].md"
 ```
 (Or use Grep with wider context if the file is large)
 
+Read it by section: find the conflicting section's heading with the Grep tool
+(pattern `^#`, content mode) and Read that range with offset and limit.
+
 Confirm the conflict with full context. Determine:
 1. **Which GDD is correct?** Check the `source:` field in the registry — the
    source GDD is the authoritative owner. Any other GDD that contradicts it
@@ -179,6 +227,8 @@ For each conflict, classify:
 Date: [date]
 Registry entries checked: [N entities, N items, N formulas, N constants]
 GDDs scanned: [N] ([list names])
+Scope: [all GDD sections | required sections only — workflow: standard | per GDD — name each GDD whose effective tier differs, and its tier]
+Not checked at this tier: [each value stated outside the required sections (name, GDD, section) — or "none"; omit when every GDD is at `full`]
 
 ---
 
@@ -213,16 +263,25 @@ GDDs scanned: [N] ([list names])
 
 ---
 
-Verdict: PASS | CONFLICTS FOUND
+Verdict: PASS | CONFLICTS FOUND | NOT ASSESSED
 ```
 
 **Verdict:**
-- **PASS** — no conflicts. Registry and GDDs agree on all checked values.
 - **CONFLICTS FOUND** — one or more conflicts detected. List resolution steps.
+- **NOT ASSESSED** — nothing was compared: the entity registry is empty or the
+  named entity is not in it (Phase 1), or no GDDs were in scope (Phase 2). Say
+  which.
+- **PASS** — no conflicts. Registry and GDDs agree on all checked values, across at least one GDD.
 
 ---
 
 ## Phase 6: Registry Corrections
+
+**Re-read before you write.** Phase 1 read the registry before the scans, and
+another skill or session may have changed it since. Before each Edit, read the
+current `design/registry/entities.yaml`, find the entry in its section, and
+anchor the Edit on the entry's current text, never on what Phase 1 saw. Append
+a new entry after the last existing entry of its section.
 
 If stale registry entries were found, ask:
 > "May I update `design/registry/entities.yaml` to fix the [N] stale entries?"
@@ -241,13 +300,22 @@ Only add entries that appear in more than one GDD (true cross-system facts).
 **Never delete registry entries.** Set `status: deprecated` if an entry is removed
 from all GDDs.
 
+After writing, run `bash .claude/scripts/registry.sh validate` and fix every row
+about an entry this write added or changed (a DUPLICATE, STATUS or LAYOUT row,
+or a PATH_MISSING row for a path it named) before the verdict; name rows about
+other entries to the user rather than fixing them unasked. If the script is
+missing or prints nothing, say the registry check did not run, then re-read the
+entries you wrote against the rules in the file's header.
+
 After writing: Verdict: **COMPLETE** — consistency check finished.
 If conflicts remain unresolved: Verdict: **BLOCKED** — [N] conflicts need manual resolution before architecture begins.
 
 ### 6b: Append to Reflexion Log
 
 If any 🔴 CONFLICT entries were found (regardless of whether they were resolved),
-append an entry to `docs/consistency-failures.md` for each conflict:
+ask: "May I append [N] entries to `docs/consistency-failures.md` (creating it if
+absent)?" On yes, append an entry for each conflict; on no, say the conflicts
+were not logged.
 
 ```markdown
 ### [YYYY-MM-DD] — /consistency-check — 🔴 CONFLICT
@@ -271,7 +339,7 @@ If `docs/consistency-failures.md` does not exist, create it with this header bef
 |------|-------|-------|---------------|--------|
 ```
 
-Then append the new conflict entries. Never skip logging — a missing file is not a reason to lose conflict history.
+Then append the new conflict entries. Never skip logging on your own — a missing file is not a reason to lose conflict history; only the user's "no" is.
 
 ---
 
@@ -280,19 +348,26 @@ Then append the new conflict entries. Never skip logging — a missing file is n
 Silently append to `production/session-state/active.md` (create the file if it does not exist):
 
 ```
-<!-- CONSISTENCY-CHECK: [date] | GDDs checked: [N] | Conflicts found: [N] | Report: docs/consistency-report-[date].md -->
+<!-- CONSISTENCY-CHECK: [date] | GDDs checked: [N] | Conflicts found: [N] | Log: docs/consistency-failures.md -->
 ```
+
+> **Point at `docs/consistency-failures.md` — the file Phase 6 actually appends
+> to.** A breadcrumb is a pointer left for a future session to follow. One that
+> names a file nothing writes sends that session looking for conflict history it
+> will never find, and nothing errors along the way. Never invent a report
+> filename here.
 
 Then close with an `AskUserQuestion` widget:
 
 - **Prompt**: "Consistency check complete — [N] conflicts found. What next?"
 - **Options**:
   - `[A] Fix the highest-priority conflict now`
-  - `[B] Save full report and stop`
-  - `[C] Run /design-review on the most conflicted GDD`
-  - `[D] Stop here`
+  - `[B] Run /design-review on the most conflicted GDD`
+  - `[C] Stop here`
 
-Never end the skill with plain text. Always close with this widget.
+In collaborative and guided modes, never end the skill with plain text — always
+close with this widget. In autonomous mode, print the findings and recommended
+next step, then record via `log_decision` (no widget).
 
 ---
 

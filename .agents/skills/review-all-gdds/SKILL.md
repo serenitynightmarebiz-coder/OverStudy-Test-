@@ -4,7 +4,12 @@ description: "Holistic cross-GDD consistency and game design review. Reads all s
 argument-hint: "[focus: full | consistency | design-theory | since-last-review]"
 user-invocable: true
 allowed-tools: Read, Glob, Grep, Write, Bash, AskUserQuestion, Task
+model: opus
 ---
+
+
+
+!`bash "${CLAUDE_SKILL_DIR}/../../hooks/yaml-helper.sh" resolve_config --keys automation,workflow,system_overrides`
 
 # Review All GDDs
 
@@ -26,9 +31,13 @@ completeness. This skill reviews the *relationships* between all GDDs.
 - Before `/create-architecture` begins (architecture built on inconsistent GDDs
   inherits those inconsistencies)
 
+Every `AskUserQuestion` call follows `.claude/docs/automation-modes.md`
+(collaborative asks always · guided major-only · autonomous logs and proceeds;
+`automation_always_ask` categories always prompt).
+
 **Argument modes:**
 
-**Focus:** `$ARGUMENTS[0]` (blank = `full`)
+**Focus:** `$ARGUMENTS` (blank = `full`)
 
 - **No argument / `full`**: Both consistency and design theory passes
 - **`consistency`**: Cross-GDD consistency checks only (faster)
@@ -36,6 +45,13 @@ completeness. This skill reviews the *relationships* between all GDDs.
 - **`since-last-review`**: Only GDDs modified since the last review report (git-based)
 
 ---
+
+**`workflow`** per GDD (per `.claude/docs/workflow-modes.md`): each GDD validates
+against its effective tier — the project value, overridden per system by the
+`system_overrides` row for that system when the block lists one. At `full`, validate all 8
+sections across all GDDs. At `standard`, validate the 5 required sections;
+optional sections (Player Fantasy, Tuning Knobs, conditional Formulas) are
+surfaced as advisory only. At `minimal`, this skill is not applicable (no GDDs).
 
 ## Phase 1: Load Everything
 
@@ -476,7 +492,8 @@ step where the issue occurs, and the nature of the failure mode.
 
 ## Phase 5: Output the Review Report
 
-```
+**Read `references/5-report.md` now and follow it** — this phase's steps are in that file, not here. Read it again if the conversation was compacted or resumed during this phase.
+
 ## Cross-GDD Review Report
 Date: [date]
 GDDs Reviewed: [N]
@@ -611,19 +628,27 @@ Never end the skill with plain text. Always close with this widget.
 
 ## Error Recovery Protocol
 
-If any spawned agent returns BLOCKED, errors, or fails to complete:
+**First, verify the artifact.** If the return contract named a path, check the
+path exists before treating the phase as done — **a named artifact that is not
+on disk is a failed phase, however fluent the response reads.** An agent can
+burn a full phase and return a plausible preamble having written nothing, which
+is neither BLOCKED nor an error nor "fails to complete", so the trigger below
+never fires. Resume it naming the unmet contract; the context is
+usually still there.
 
-1. **Surface immediately**: Report "[AgentName]: BLOCKED — [reason]" before continuing
-2. **Assess dependencies**: If the blocked agent's output is required by a later phase, do not proceed past that phase without user input
-3. **Offer options** via AskUserQuestion with three choices:
-   - Skip this agent and note the gap in the final report
-   - Retry with narrower scope (fewer GDDs, single-system focus)
-   - Stop here and resolve the blocker first
-4. **Always produce a partial report** — output whatever was completed so work is not lost
+If any spawned agent returns BLOCKED, errors, or fails to complete: **surface it
+immediately, don't proceed past a dependency it blocks, and always produce a
+partial report** (retry scope here = fewer GDDs / single-system). Full procedure:
+`.claude/docs/error-recovery-protocol.md`.
 
 ---
 
 ## Collaborative Protocol
+
+**In `collaborative` mode (the default).** For `guided` and `autonomous` modes,
+see `.claude/docs/automation-modes.md`. In `autonomous` mode the
+PASS/CONCERNS/FAIL verdict is still printed and logged — only the closing
+handoff widget is skipped.
 
 1. **Read silently** — load all GDDs before presenting anything
 2. **Show everything** — present the full consistency and design theory analysis
