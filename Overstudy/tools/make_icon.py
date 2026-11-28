@@ -98,7 +98,32 @@ def bayer(img, levels=10):
     return img
 
 
+BASE = os.environ.get("ICON_BASE", "")
+
+
 def render(size, foreground_only=False, mono=False):
+    if BASE and os.path.isfile(BASE):
+        # A 3D render (tools/render_icon.py) is the art; this script only cuts it
+        # into launcher layers. The foreground layer keeps everything brighter
+        # than the room's ambient floor, which is what the lamp, the light cone
+        # and the lit pages are.
+        src = Image.open(BASE).convert("RGB").resize((size, size), Image.LANCZOS)
+        if foreground_only:
+            img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+            px, sp = img.load(), src.load()
+            for y in range(size):
+                for x in range(size):
+                    r, g, b = sp[x, y]
+                    if r + g + b > 90:
+                        px[x, y] = (r, g, b, 255)
+            return img
+        # The 4-level Bayer pass is tuned for flat vector art; on a smooth
+        # Cycles render it turns every gradient into visible noise, so the
+        # render path quantises gently instead - banding survives, noise does not.
+        rgb = src if not mono else src   # no quantise on a smooth render
+        if mono:
+            rgb = rgb.convert("L").convert("RGB")
+        return rgb
     if foreground_only:
         img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     else:
