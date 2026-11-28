@@ -1014,32 +1014,14 @@ static void RoomStreet(float t) {
     for (int i = 0; i < 14; i++)
         Box(Vector3{ 3.6f, 0.50f, -14.0f + i * 2.0f }, 0.05f, 1.0f, 0.05f, C(60, 58, 56));
     Box(Vector3{ 3.6f, 0.98f, 0 }, 0.06f, 0.06f, 28.0f, C(60, 58, 56));
-    // The street is where the confession beat happens, and it was completely
-    // empty: a shopkeeper under a lit doorway and an old man with a cane on the
-    // pavement give the night a witness or two without inventing any dialogue.
-    if (InScene("confession")) {
-        Npc(Cast("shopkeeper", 1), Vector3{ 3.95f, 0.0f, -2.60f }, -1.60f, POSE_STAND, 1.0f, t);
-        Npc(Cast("old_man", 2), Vector3{ -3.55f, 0.0f, 5.20f }, 0.55f, POSE_STAND, 1.0f, t + 1.5f);
-        // Someone else is still going home: a walk cycle in a scene where the
-        // point is that the city carries on. The path is time-driven, so the
-        // figure crosses the pavement and is replaced by another behind him.
-        {
-            const float span = 14.0f;
-            float x = -7.0f + fmodf(t * 0.85f, span);
-            Person pass;
-            pass.pos = Vector3{ x, 0.0f, -3.20f };   // crosses in front of the player
-            pass.yaw = 1.5708f;                      // walking +X, profile
-            pass.pose = POSE_WALK;
-            pass.anim = t;
-            pass.scale = 1.0f;
-            pass.glb = Cast("crowd", 1 + (int)(t / 9.0f) % 6);
-            pass.visible = true;
-            World::DrawPerson(pass, t);
-        }
-        // somebody going the other way on the far side of the road
-        Walker(Cast("crowd", 3), Vector3{ 7.00f, 0.0f, -2.55f },
-               Vector3{ -7.00f, 0.0f, -2.55f }, 0.052f, t, 0.42f, 1.0f);
-    }
+    // The confession used to be staged here - shopkeeper under a lit doorway,
+    // an old man on the pavement, two walkers - until the beat moved to the
+    // stairwell it is written in (ROOM_HALL). That block could never draw: the
+    // confession scene routes to ROOM_HALL, so InScene("confession") was never
+    // true inside RoomStreet. Removed rather than left as a trap.
+    // somebody going the other way on the far side of the road, any night
+    Walker(Cast("crowd", 3), Vector3{ 7.00f, 0.0f, -2.55f },
+           Vector3{ -7.00f, 0.0f, -2.55f }, 0.052f, t, 0.42f, 1.0f);
 }
 
 static void RoomRooftop(float t) {
@@ -1071,6 +1053,21 @@ static void RoomRooftop(float t) {
     Box(Vector3{ 2.10f, 0.02f, 4.30f }, 0.42f, 0.03f, 0.42f, C(40, 40, 42));      // drain
     Box(Vector3{ 2.10f, 0.035f, 4.30f }, 0.30f, 0.02f, 0.30f, C(24, 24, 26));
     Box(Vector3{ 0.60f, 0.06f, 5.40f }, 6.40f, 0.12f, 0.16f, C(72, 70, 66));      // duct
+    // Mid-ground dressing, off the walking lane: from the day-47 camera the
+    // frame's centre was bare deck from the player's feet to the parapet - tank
+    // far left, vent stack far right, nothing between. A glazed skylight left
+    // of centre and a guyed antenna right of centre give the walk three depth
+    // layers instead of two, and the antenna's red lamp repeats the tank's
+    // single hot accent on the other side of the frame.
+    Box(Vector3{ -2.30f, 0.16f, -1.20f }, 1.60f, 0.32f, 1.30f, C(88, 90, 94));    // skylight curb
+    Box(Vector3{ -2.30f, 0.42f, -1.20f }, 1.40f, 0.24f, 1.10f, C(52, 62, 70));    // glazed top
+    Box(Vector3{ -2.30f, 0.42f, -1.20f }, 1.44f, 0.06f, 0.06f, C(96, 98, 100));   // kerb bar
+    Gfx::Glow(Vector3{ -2.30f, 0.55f, -1.20f }, 0.9f, Color{ 90, 110, 130, 40 });
+    Cyl(Vector3{ 2.60f, 0.0f, -2.40f }, Vector3{ 2.60f, 3.40f, -2.40f },
+        0.035f, 0.02f, 6, C(70, 70, 72));                                        // mast
+    Box(Vector3{ 2.60f, 2.10f, -2.40f }, 1.10f, 0.03f, 0.03f, C(70, 70, 72));     // guy bar
+    Gfx::EmissiveSphere(Vector3{ 2.60f, 3.46f, -2.40f }, 0.045f, Color{ 180, 44, 38, 255 });
+    Gfx::Glow(Vector3{ 2.60f, 3.46f, -2.40f }, 0.30f, Color{ 70, 16, 14, 255 });
     // Horizon haze: the sky above the parapet is the clear colour, which read as
     // "nothing modelled beyond here". A wide, fog-toned band at 46 m gives the
     // drop a horizon to sit against without brightening the deck.
