@@ -15,13 +15,13 @@ Font fNarr{}, fHand{}, fUI{};
 namespace gi {
 
 RenderTexture2D rt{};
-Shader shLit{}, shLitN{}, shPost{}, shSnap{};
-// shLitN is the same program with USE_VNRM defined: GLB models are lit from their
+Shader shLit{}, shPost{}, shSnap{};
+// One lit program for GLB models: they are lit from their
 // own vertex normals instead of screen-space derivatives.
 struct LitLocs {
-    int pos = -1, col = -1, range = -1, amb = -1, fog = -1, den = -1, cam = -1, grime = -1;
+    int pos = -1, col = -1, range = -1, amb = -1, fog = -1, den = -1, cam = -1, grime = -1, mottle = -1;
 };
-static LitLocs g_litN;
+
 int locLightPos = -1, locLightCol = -1, locLightRange = -1, locAmbient = -1;
 // CPU-baked lighting state (see Gfx::Shade)
 Vector3 lampPos = { 0, 3, 0 };
@@ -301,6 +301,7 @@ const char* FS_LIT =
 "uniform vec3 fogColor;\n"
 "uniform float fogDensity;\n"
 "uniform vec3 camPos;\n"
+"uniform float mottleFade;\n"
 
 "out vec4 finalColor;\n"
 "void main(){\n"
@@ -332,14 +333,16 @@ const char* FS_LIT =
 // 2x2 quad that straddles a facet edge, and the camera-facing sign flip then
 // flips per quad. That is what sliced the cast into bright/dark wedges that read
 // as holes. USE_VNRM is defined for the model shader only.
-"#ifdef USE_VNRM\n"
-// A GLB that arrives without usable normals (or a draw where matNormal was
-// not uploaded) hands normalize() a zero vector: NaN lighting, and the whole
-// model silently rasterises to nothing. Fall back rather than vanish.
-"  vec3 N = (dot(vNrm, vNrm) > 0.0001) ? normalize(vNrm) : vec3(0.0, 1.0, 0.0);\n"
-"#else\n"
-"  vec3 N = normalize(cross(dFdx(vPos), dFdy(vPos)));\n"
-"  if (dot(N, camPos - vPos) < 0.0) N = -N;\n"
+// Models carry real normals; the derivative path is kept only as a fallback
+// for a draw where matNormal did not arrive or the normal is zero (a zero
+// normal normalised is NaN, which silently rasterises to nothing).
+"  vec3 N;\n"
+"  if (dot(vNrm, vNrm) > 0.0001) {\n"
+"    N = normalize(vNrm);\n"
+"  } else {\n"
+"    N = normalize(cross(dFdx(vPos), dFdy(vPos)));\n"
+"    if (dot(N, camPos - vPos) < 0.0) N = -N;\n"
+"  }\n"
 "#endif\n"
 "  vec3 Ld = lightPos - vPos;\n"
 "  float dist = length(Ld);\n"
@@ -356,21 +359,6 @@ const char* FS_LIT =
 "  float facing = clamp(dot(N, V), 0.0, 1.0);\n"
 "  vec3 amb = ambientColor * (hemi * 0.85 + facing * 0.95);\n"
 "  vec3 lit = base * (amb + lightColor * wrap * att * 2.1);\n"
-"#ifdef USE_VNRM\n"
-// Models are lit by the SAME falloff as the room. The earlier version added a
-// 1.55 facing fill and a 0.35 fresnel rim so the cast would separate from dark
-// walls, but that made them float: a body brighter than the furniture behind it
-// reads as pasted on, and the rim drew a lit outline along every shoulder. The
-// reference frames light people the way they light chairs - one lamp, deep
-// ambient, grain - so the only model-specific differences now are a softer
-// mottle (a 4 cm patch grid on a 1.7 m figure is legible as banding) and no
-// grime gradient (grime is floor dirt, and on a standing body it darkens the
-// legs for no reason).
-"  mottle = mix(1.0, 0.95 + mh * 0.10, mottleFade);\n"
-"  grime = 1.0;\n"
-"  amb = ambientColor * (hemi * 0.95 + facing * 1.15);\n"
-"  lit = base * (amb + lightColor * wrap * att * 2.1);\n"
-"#endif\n"
 "  float d = length(camPos - vPos);\n"
 "  float f = 1.0 - exp(-fogDensity * d);\n"
 "  vec3 col = mix(lit, fogColor, clamp(f, 0.0, 1.0));\n"
@@ -591,28 +579,14 @@ void Init() {
     // baked on the CPU in Shade(). It is loaded only so the uniforms below stay
     // available if the shader path is ever revived.
     shLit = LoadProg(VS_LIT, FS_LIT);
-    {
-        std::string fs = FS_LIT;
-        const std::string ver = "#version 330\n";
-        size_t at = fs.find(ver);
-        if (at != std::string::npos)
-            fs.insert(at + ver.size(), "#define USE_VNRM\n");
-        shLitN = LoadProg(VS_LIT, fs.c_str());
-        if (shLitN.id > 0) {
-            g_litN.pos   = GetShaderLocation(shLitN, "lightPos");
-            g_litN.col   = GetShaderLocation(shLitN, "lightColor");
-            g_litN.range = GetShaderLocation(shLitN, "lightRange");
-            g_litN.amb   = GetShaderLocation(shLitN, "ambientColor");
-            g_litN.fog   = GetShaderLocation(shLitN, "fogColor");
-            g_litN.den   = GetShaderLocation(shLitN, "fogDensity");
-            g_litN.cam   = GetShaderLocation(shLitN, "camPos");
-            g_litN.grime = GetShaderLocation(shLitN, "grimeBase");
-            if (getenv("OV_DEBUG"))
-                TraceLog(LOG_INFO, "LITN locs: pos=%d grime=%d", g_litN.pos, g_litN.grime);
-        } else {
-            TraceLog(LOG_WARNING, "model lit shader failed; models use the derivative shader");
-        }
-    }
+    // There is deliberately only ONE lit program. Two programs (shLit and a
+        // USE_VNRM variant, shLitN) shared a single uniform-push path, and the
+        // second never received its uniforms: painting them to the screen showed
+        // vUv arriving and ambientColor/lightColor arriving as zero, so every
+        // model bound to shLitN rendered black - the study went completely dark
+        // the moment shLitN started compiling. The normal source is a runtime
+        // branch inside the one program now, which has no second push path to
+    // fall out of sync.
     shPost = LoadProg(VS_POST, FS_POST);
     shSnap = LoadProg(VS_SNAP, FS_SNAP);
     if (shSnap.id == 0)
@@ -661,7 +635,6 @@ void Shutdown() {
     if (rt.id != 0) UnloadRenderTexture(rt);
     if (shLit.id > 0) UnloadShader(shLit);
     if (shSnap.id > 0) UnloadShader(shSnap);
-    if (shLitN.id > 0) UnloadShader(shLitN);
     if (shPost.id > 0) UnloadShader(shPost);
     if (glowTex.id != 0) UnloadTexture(glowTex);
 }
@@ -690,6 +663,12 @@ void SetLight(Vector3 pos, Color col, float range, Color ambient, Color fog, flo
         return (unsigned char)std::clamp(v, 0.0f, 255.0f);
     };
     drawTint = Color{ mixc(255, warm.r), mixc(255, warm.g), mixc(255, warm.b), 255 };
+    // Both lit shaders get the room's state here, not in PushLit alone. PushLit is
+    // called from the prop/cast/scenery paths, but the study draws its shell on a
+    // path that never called it: shLitN (which UseLit prefers when it compiles)
+    // then had zeroed lamp, ambient and fog, and every model bound to it rendered
+    // black. One writer, always run: the black room cannot come back by call order.
+    PushLit();
 }
 
 Color LitTint() { return drawTint; }
@@ -725,7 +704,7 @@ float ModelBaseY(Model& m) {
 }
 
 void UseLit(Model& m) {
-    Shader use = (shLitN.id > 0) ? shLitN : shLit;
+    Shader use = shLit;
     if (use.id <= 0) return;
     for (int i = 0; i < m.materialCount; i++) m.materials[i].shader = use;
 }
@@ -741,8 +720,6 @@ void SetGrime(float baseY) {
     grimeBaseY = baseY;
     if (shLit.id > 0 && locGrime >= 0)
         SetShaderValue(shLit, locGrime, &grimeBaseY, SHADER_UNIFORM_FLOAT);
-    if (shLitN.id > 0 && g_litN.grime >= 0)
-        SetShaderValue(shLitN, g_litN.grime, &grimeBaseY, SHADER_UNIFORM_FLOAT);
 }
 
 void ClearGrime() { SetGrime(1e6f); }
@@ -767,15 +744,6 @@ void PushLit() {
     // objects were lit by whatever defaults the shader shipped with and ignored
     // the room's lamp, ambient and fog entirely: a night scene and a morning
     // scene rendered identically.
-    if (shLitN.id > 0) {
-        if (g_litN.pos >= 0) SetShaderValue(shLitN, g_litN.pos, lp.data(), SHADER_UNIFORM_VEC3);
-        if (g_litN.col >= 0) SetShaderValue(shLitN, g_litN.col, lc.data(), SHADER_UNIFORM_VEC3);
-        if (g_litN.range >= 0) SetShaderValue(shLitN, g_litN.range, &lampRange, SHADER_UNIFORM_FLOAT);
-        if (g_litN.amb >= 0) SetShaderValue(shLitN, g_litN.amb, ac.data(), SHADER_UNIFORM_VEC3);
-        if (g_litN.fog >= 0) SetShaderValue(shLitN, g_litN.fog, fc.data(), SHADER_UNIFORM_VEC3);
-        if (g_litN.den >= 0) SetShaderValue(shLitN, g_litN.den, &fogDen, SHADER_UNIFORM_FLOAT);
-        if (g_litN.cam >= 0) SetShaderValue(shLitN, g_litN.cam, cp.data(), SHADER_UNIFORM_VEC3);
-    }
 }
 
 // Lamp falloff is baked on the CPU per object instead of in a fragment shader:
