@@ -101,11 +101,20 @@ static void Shell(float w, float d, float h, Color wall, Color floor, Color ceil
                 Gfx::TEX_PLASTER, Mul(wall, 0.96f), 0.8f);
 }
 
-// A door frame in the back wall (visual only; the walker is bounded).
+// A door in the back wall (visual only; the walker is bounded). The frame used
+// to stand alone - every room showed an empty hole in the wall, which read as
+// unfinished geometry rather than a door. The leaf sits 2 cm recessed with a
+// handle, because a flush panel reads as painted wall.
 static void Doorway(float x, float w, float h, float z, Color frame) {
     Box(Vector3{ x - w * 0.5f - 0.05f, h * 0.5f, z }, 0.10f, h, 0.16f, frame);
     Box(Vector3{ x + w * 0.5f + 0.05f, h * 0.5f, z }, 0.10f, h, 0.16f, frame);
     Box(Vector3{ x, h + 0.05f, z }, w + 0.2f, 0.10f, 0.16f, frame);
+    Color leaf = Mul(frame, 0.82f);
+    Box(Vector3{ x, h * 0.5f, z - 0.02f }, w - 0.06f, h - 0.06f, 0.05f, leaf);
+    // two recessed panels give the leaf something at 240 lines
+    Box(Vector3{ x, h * 0.62f, z - 0.048f }, w * 0.62f, h * 0.30f, 0.012f, Mul(leaf, 0.88f));
+    Box(Vector3{ x, h * 0.26f, z - 0.048f }, w * 0.62f, h * 0.30f, 0.012f, Mul(leaf, 0.88f));
+    Gfx::TexSphere(Vector3{ x + w * 0.32f, h * 0.48f, z - 0.06f }, 0.028f, Gfx::TEX_WOOD, Mul(C(150, 142, 120), 1.0f), 8, 6);
 }
 
 // A window: dark glass pane with a cross bar. `lit` draws a night street beyond.
@@ -648,7 +657,10 @@ static void RoomClassroom(float t) {
     Shell(8.0f, 7.0f, 3.0f, C(112, 110, 100), C(86, 74, 58), C(120, 118, 110), Gfx::TEX_TILE);
     // CC0 props (Kkryy): a bin and a bag in the corner, so the room has things the
     // pupils dropped rather than only the furniture the lesson needs.
-    Scenery("street_trashcan", 3.30f, -1.30f, 0.4f, 1.0f);
+    // Was street_trashcan: a blue-and-white street bin indoors read as a tarp-
+    // covered pile in the corner. The indoor plastic bin is the same silhouette
+    // in the room's own palette.
+    Scenery("bin_plastic1", 3.30f, -1.30f, 0.4f, 1.0f);
     Scenery("street_garbagebag", 2.75f, -0.10f, 1.9f, 1.0f);
     // the room is not empty: the class is in session. GLB cast (figures.cpp),
     // teacher by the board facing the desks, three students writing.
@@ -805,9 +817,12 @@ static void RoomStaff(float t) {
     Box(Vector3{ 0, 0.74f, -0.60f }, 2.20f, 0.06f, 0.90f, C(104, 78, 54));
     Box(Vector3{ 0, 0.37f, -0.60f }, 2.10f, 0.72f, 0.80f, C(88, 64, 44));
     // paper stacks
+    // Paper reads white under this room's single window, and the right-hand
+    // stack glowed like a lamp in the dark half of the frame - dimmed and varied
+    // so it is paper, not a light source.
     for (int i = 0; i < 4; i++)
         Box(Vector3{ -0.70f + i * 0.46f, 0.79f, -0.62f }, 0.32f, 0.10f + i * 0.03f, 0.42f,
-            C(226, 222, 210));
+            (i == 3) ? C(168, 148, 116) : C(198, 192, 178));
     // tea cup
     Cyl(Vector3{ 0.85f, 0.78f, -0.42f }, Vector3{ 0.85f, 0.90f, -0.42f },
                    0.045f, 0.040f, 10, C(210, 206, 198));

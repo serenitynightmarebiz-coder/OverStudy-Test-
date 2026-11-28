@@ -403,10 +403,14 @@ static void RoomLight(RoomId r, float t) {
                               (unsigned char)(a.g + (b.g - a.g) * k),
                               (unsigned char)(a.b + (b.b - a.b) * k), 255 };
             };
+            // One notch back toward readable: at amb {5,4,3} the furniture was a
+            // flat brown void with the shelf niche as the only landmark. The
+            // ember ambient still keeps the far wall black, but the desk, chair
+            // and lamp return as shapes.
             Gfx::SetLight(Vector3{ -0.34f, 1.02f, 0.02f },
                           mixc(Color{255, 226, 178, 255}, Color{255, 166, 98, 255}, nf),
-                          mixf(3.0f, 1.95f, nf),
-                          A(mixc(Color{27, 25, 30, 255}, Color{5, 4, 3, 255}, nf)),
+                          mixf(3.0f, 2.30f, nf),
+                          A(mixc(Color{27, 25, 30, 255}, Color{10, 8, 7, 255}, nf)),
                           Color{7, 7, 10, 255}, mixf(0.044f, 0.098f, nf));
             break;
         }
