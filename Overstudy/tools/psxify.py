@@ -162,12 +162,23 @@ def add_faces(ob):
     def quad(cx, cz, w, hh):
         x0, x1 = cx - w * 0.5, cx + w * 0.5
         z0, z1 = cz - hh * 0.5, cz + hh * 0.5
-        y = surf_y(cx, cz)
-        pts = [(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)]
-        # cross((x1-x0), (z1-z0)) must point along front, else flip the winding
-        if front < 0:
-            pts.reverse()
-        return pts
+        # Sample the surface across the whole footprint, not just the centre. A
+        # flat plate on a round head is a chord: placed from one centre sample its
+        # corners sink into the skull, and 16 of 70 models ended up with 6 of 10
+        # face triangles behind the skin (measured by tools/face_diag.py), which
+        # is why those faces rendered blank. The furthest forward sample in the
+        # footprint, plus a hair of offset, keeps every corner proud of the head.
+        fx = [v.y for v in band
+              if x0 - 0.004 < v.x < x1 + 0.004 and z0 - 0.004 < v.z < z1 + 0.004]
+        y = ((max(fx) if front > 0 else min(fx)) if fx else surf_y(cx, cz))
+        y += front * 0.0016 * head_h
+        # Wound counter-clockwise seen from +Y, which after Blender's Y-up export
+        # becomes the -Z the rest of the pack faces. The original order produced a
+        # -Y normal, i.e. plates lit as though they faced into the skull: all 10
+        # triangles of all 70 faces measured back-facing (tools/face_diag.py), and
+        # a back-facing plate under the room lamp renders as ambient only - dark
+        # markings on a dark head, which reads as no face at all.
+        return [(x0, y, z0), (x0, y, z1), (x1, y, z1), (x1, y, z0)]
 
     quads = []
     ew, eh = 0.26 * hw, 0.13 * hw
