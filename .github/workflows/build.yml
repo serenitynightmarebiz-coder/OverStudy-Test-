@@ -74,7 +74,7 @@ jobs:
         working-directory: Overstudy
         run: xvfb-run -a -s '-screen 0 1280x720x24' ./build/overstudy --shot 6 120
 
-      - name: Package (Linux)
+      - name: Package (Linux tarball)
         if: runner.os == 'Linux'
         working-directory: Overstudy
         run: |
@@ -82,6 +82,37 @@ jobs:
           cp build/overstudy dist/overstudy-linux/
           cp -r assets dist/overstudy-linux/
           tar -czf overstudy-linux.tar.gz -C dist overstudy-linux
+
+      # .deb: installs to /opt/overstudy with a launcher entry, so the game shows
+      # up in the desktop's app list like any other package.
+      - name: Package (Linux .deb)
+        if: runner.os == 'Linux'
+        working-directory: Overstudy
+        run: |
+          mkdir -p deb/DEBIAN deb/opt/overstudy deb/usr/share/applications                    deb/usr/share/icons/hicolor/256x256/apps
+          cp build/overstudy deb/opt/overstudy/
+          cp -r assets deb/opt/overstudy/
+          cp android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png              deb/usr/share/icons/hicolor/256x256/apps/overstudy.png
+          cat > deb/usr/share/applications/overstudy.desktop <<DESKTOP
+          [Desktop Entry]
+          Type=Application
+          Name=OVERSTUDY
+          Exec=/opt/overstudy/overstudy
+          Icon=overstudy
+          Categories=Game;
+          DESKTOP
+          cat > deb/DEBIAN/control <<CONTROL
+          Package: overstudy
+          Version: 1.0.0
+          Section: games
+          Priority: optional
+          Architecture: amd64
+          Maintainer: OVERSTUDY
+          Description: OVERSTUDY - a walkable first-person PSX-era horror narrative.
+            Forty-seven days of studying yourself to death.
+          CONTROL
+          dpkg-deb --build deb overstudy-linux-amd64.deb
+          dpkg-deb --info overstudy-linux-amd64.deb | head -8
 
       - name: Package (Windows)
         if: runner.os == 'Windows'
@@ -101,7 +132,9 @@ jobs:
         if: runner.os == 'Linux'
         with:
           name: overstudy-linux
-          path: Overstudy/overstudy-linux.tar.gz
+          path: |
+            Overstudy/overstudy-linux.tar.gz
+            Overstudy/overstudy-linux-amd64.deb
 
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Windows'
