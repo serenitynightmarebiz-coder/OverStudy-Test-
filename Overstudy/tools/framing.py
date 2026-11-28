@@ -138,11 +138,18 @@ def audit_room(name, body, spawn, focus, verbose):
         band = band + 1 if not any(row) else 0
         best = max(best, band)
 
+    # Static coverage is advisory: only literal Scenery()/Box()/Table()/Chair()
+    # calls are parsed, so a room whose furniture is built in loops (the
+    # classroom's desks, the exam hall's grid) or from Cyl()/Sph() under-reports
+    # badly. Measured against real captures every room's centre band is 7-15%
+    # flat, so treat "sparse" here as "check this room's own scene shot", not as
+    # a defect. Frame flatness (frame_flat) is the ground truth.
     issues = []
     if cov < 0.18:
-        issues.append('sparse: %.0f%% coverage' % (cov * 100))
+        issues.append('sparse (advisory): %.0f%% coverage from literals only' % (cov * 100))
     if cfrac < 0.30:
-        issues.append('no subject: %.0f%% of the centre band is modelled' % (cfrac * 100))
+        issues.append('no subject (advisory): %.0f%% of the centre band is modelled'
+                      % (cfrac * 100))
     if best >= 3:
         issues.append('empty stripe: %d of %d rows hold nothing' % (best, GRID_H))
     if len(behind) >= 2:
@@ -163,31 +170,29 @@ def audit_room(name, body, spawn, focus, verbose):
                 notes=notes, props=len(props))
 
 
-def frame_structure(path):
-    """Ground truth from a capture: per-cell edge energy, so a room built with
-    loops (classroom desks) scores the same as one built from literals."""
-    from PIL import Image, ImageFilter
-    im = Image.open(path).convert('L')
-    e = im.filter(ImageFilter.FIND_EDGES)
-    w, h = e.size
-    px = e.load()
-    cells = [[0] * GRID_W for _ in range(GRID_H)]
-    for gy in range(GRID_H):
-        for gx in range(GRID_W):
-            x0, x1 = gx * w // GRID_W, (gx + 1) * w // GRID_W
-            y0, y1 = gy * h // GRID_H, (gy + 1) * h // GRID_H
-            n = 0
-            for y in range(y0, y1, 3):
-                for x in range(x0, x1, 3):
-                    if px[x, y] > 18:
-                        n += 1
-            cells[gy][gx] = 1 if n > 2 else 0
-    cov = sum(sum(r) for r in cells) / float(GRID_W * GRID_H)
-    band = best = 0
-    for row in cells:
-        band = band + 1 if not any(row) else 0
-        best = max(best, band)
-    return cov, best, cells
+def frame_flat(path, x0=0.33, x1=0.67, y0=0.30, y1=0.70):
+    """Ground truth from a capture: how flat is the centre band.
+
+    Edge energy proved useless - a PSX render dithers, so every cell has edges
+    and every room scored 100%. Flatness is the honest test of "nothing is
+    modelled here": the share of the band's pixels that sit within +-3 levels of
+    the band's modal colour. A wall or an empty deck is one colour; furniture,
+    trim and a light pool are not. Under ~70% flat the band has a subject.
+    """
+    from PIL import Image
+    import collections
+    im = Image.open(path).convert('RGB')
+    w, h = im.size
+    px = im.load()
+    band = [px[x, y] for y in range(int(h * y0), int(h * y1), 2)
+            for x in range(int(w * x0), int(w * x1), 2)]
+    if not band:
+        return 1.0, None
+    modal, count = collections.Counter(band).most_common(1)[0]
+    near = sum(1 for c in band
+               if abs(c[0] - modal[0]) <= 3 and abs(c[1] - modal[1]) <= 3
+               and abs(c[2] - modal[2]) <= 3)
+    return near / float(len(band)), modal
 
 
 def main():
