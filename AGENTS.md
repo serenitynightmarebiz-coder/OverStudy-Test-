@@ -103,6 +103,20 @@ luminance reading. A capture is not deterministic (lamp pulse and flicker use wa
 - The GameStudio skill library (182 skills) lives in `.agents/skills/` and the 55 production
   roles in `.agents/agents/`. Prefer these for process (design review, QA, release) and the
   `.polydev` groups for this project's art and narrative specifics.
+- **Superpowers** (`obra/superpowers`, MIT) is installed as harness skills at
+  `~/.agents/skills/` — 15 skills covering brainstorming, writing plans, TDD,
+  systematic debugging, subagent dispatch, code review and verification. Load
+  `using-superpowers` before starting a task: it is the router that decides which
+  of the others apply. It is a methodology, not an engine: it changes how work is
+  done, never what the game is.
+- **Claude Code Game Studios** (`Donchitos/Claude-Code-Game-Studios`, MIT) is
+  installed at `.agents/game-studios/` (49 agents, 78 skills, rules, docs,
+  scripts). It is the same lineage as the vendored `.agents/skills` library and 73
+  of its 78 skill names collide — with different contents. The live library was
+  deliberately left untouched; consult the pack for upstream revisions, and adopt
+  a file only after diffing it. `.agents/game-studios/` is git-ignored and
+  reproducible with
+  `git clone --depth 1 https://github.com/Donchitos/Claude-Code-Game-Studios /tmp/gs`.
 - Installed harness extensions: `pi-subagents`, `pi-mcp-adapter`, `pi-claude-marketplace`,
   `ponytail`. MCP servers: `blender` (mcp-for-blender addon over socket 9876), `godot`,
   `mobile-mcp`, `mobilerun`, plus `context7`/`deepwiki` in `.mcp.json`.

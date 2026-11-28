@@ -57,3 +57,6 @@ Overstudy/build/
 
 # private-repo snapshot + downloaded CI artifacts
 .backup/
+
+# upstream skill pack: reproducible via git clone, do not vendor
+.agents/game-studios/
