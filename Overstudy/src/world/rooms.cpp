@@ -1010,6 +1010,32 @@ static void RoomStreet(float t) {
         Scenery("street_garbagebag", 4.35f, 0.20f, 1.9f, 1.0f);
         Scenery("street_bottles", -4.30f, -1.10f, 0.8f, 1.0f);
     }
+    // The camera looks 18 m straight down the road, so the facades are grazed
+    // edge-on and the vanishing point was the only thing in the middle of the
+    // frame - and it was empty. A cross-street block closes the corridor, and
+    // three things the eye reads as "street" (overhead cables, a zebra crossing
+    // and a bollard pair) put structure in the near field.
+    Box(Vector3{ 0.0f, 4.60f, -20.4f }, 16.0f, 9.20f, 3.60f, C(58, 56, 58));   // end block
+    Box(Vector3{ 0.0f, 9.24f, -20.4f }, 16.50f, 0.30f, 4.00f, C(44, 43, 45));  // coping
+    for (int i = 0; i < 3; i++)
+        for (int j = 0; j < 5; j++) {
+            float lit = ((i * 5 + j) % 4 == 0) ? 1.0f : 0.18f;
+            Box(Vector3{ -6.0f + j * 3.0f, 1.5f + i * 1.35f, -18.55f },
+                0.90f, 0.62f, 0.06f, C((int)(220 * lit), (int)(178 * lit), (int)(110 * lit)));
+        }
+    for (int c = 0; c < 2; c++) {                                              // overhead cables
+        float z = c ? 5.0f : -8.0f;
+        Box(Vector3{ 0.0f, 5.85f + c * 0.15f, z }, 9.00f, 0.025f, 0.025f, C(38, 38, 40));
+        Box(Vector3{ 0.0f, 5.55f + c * 0.15f, z }, 9.00f, 0.02f, 0.02f, C(38, 38, 40));
+    }
+    for (int i = 0; i < 6; i++)                                                // zebra crossing
+        Box(Vector3{ -2.9f + i * 1.15f, 0.012f, 9.0f }, 0.55f, 0.012f, 2.60f,
+            C(150, 148, 138));
+    for (int s = -1; s <= 1; s += 2) {                                         // bollards
+        Cyl(Vector3{ s * 4.05f, 0.0f, 10.4f }, Vector3{ s * 4.05f, 0.90f, 10.4f },
+            0.07f, 0.07f, 8, C(58, 56, 52));
+        Sph(Vector3{ s * 4.05f, 0.92f, 10.4f }, 0.075f, 8, 6, C(210, 208, 198));
+    }
     // a low fence and a playground gate
     for (int i = 0; i < 14; i++)
         Box(Vector3{ 3.6f, 0.50f, -14.0f + i * 2.0f }, 0.05f, 1.0f, 0.05f, C(60, 58, 56));
@@ -1068,6 +1094,18 @@ static void RoomRooftop(float t) {
     Box(Vector3{ 2.60f, 2.10f, -2.40f }, 1.10f, 0.03f, 0.03f, C(70, 70, 72));     // guy bar
     Gfx::EmissiveSphere(Vector3{ 2.60f, 3.46f, -2.40f }, 0.045f, Color{ 180, 44, 38, 255 });
     Gfx::Glow(Vector3{ 2.60f, 3.46f, -2.40f }, 0.30f, Color{ 70, 16, 14, 255 });
+    // Centre axis. The camera looks straight at the parapet, so the middle third
+    // of the frame held nothing but deck between the feet and the far wall: the
+    // skylight and mast above are both well off axis. A low pipe manifold with
+    // its valves, and a raised roof hatch, sit either side of the walking lane
+    // and put modelled geometry on the sightline without blocking the walk.
+    Box(Vector3{ 0.0f, 0.20f, -2.60f }, 2.10f, 0.06f, 0.30f, C(74, 76, 80));   // manifold
+    for (int i = 0; i < 3; i++)
+        Cyl(Vector3{ -0.62f + i * 0.62f, 0.23f, -2.60f },
+            Vector3{ -0.62f + i * 0.62f, 0.52f, -2.60f }, 0.07f, 0.05f, 8, C(96, 52, 44));
+    Box(Vector3{ 1.30f, 0.34f, -3.90f }, 1.10f, 0.14f, 0.90f, C(96, 98, 102)); // hatch curb
+    Box(Vector3{ 1.30f, 0.44f, -3.90f }, 0.92f, 0.10f, 0.74f, C(66, 68, 72));   // hatch lid
+    Box(Vector3{ 1.30f, 0.52f, -3.90f }, 0.16f, 0.05f, 0.10f, C(140, 138, 130)); // handle
     // Horizon haze: the sky above the parapet is the clear colour, which read as
     // "nothing modelled beyond here". A wide, fog-toned band at 46 m gives the
     // drop a horizon to sit against without brightening the deck.
@@ -1257,6 +1295,17 @@ static void RoomKitchen(float t) {
     // Chair()'s backrest is at +Z, so the occupant faces -Z at yaw 0: at 180
     // the chair faced away from the table and the spawn stood inside it.
     Chair(Vector3{ 0.20f, 0, 0.66f }, 0.0f, C(70, 64, 58));
+    // Wall cupboard over the counter, and the rail of pans under it: from the
+    // doorway the frame's middle third was bare wall between the counter and the
+    // ceiling, so the room had no subject above the worktop.
+    Box(Vector3{ 0.0f, 1.92f, -1.74f }, 3.20f, 0.72f, 0.36f, C(122, 104, 82));
+    for (int i = 0; i < 3; i++)
+        Box(Vector3{ -1.05f + i * 1.05f, 1.92f, -1.56f }, 0.94f, 0.62f, 0.03f, C(104, 88, 68));
+    Box(Vector3{ 0.0f, 1.50f, -1.62f }, 2.60f, 0.03f, 0.03f, C(150, 152, 156));   // rail
+    for (int i = 0; i < 3; i++)
+        Cyl(Vector3{ -0.85f + i * 0.85f, 1.34f, -1.62f },
+            Vector3{ -0.85f + i * 0.85f, 1.48f, -1.62f }, 0.11f, 0.09f, 10,
+            C(88, 84, 78));
     // a plate of cold dinner left out
     Cyl(Vector3{ 0.20f, 0.78f, 0.30f }, Vector3{ 0.20f, 0.795f, 0.30f },
                    0.13f, 0.13f, 14, C(210, 208, 200));

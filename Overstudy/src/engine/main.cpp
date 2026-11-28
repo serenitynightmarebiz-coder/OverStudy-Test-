@@ -679,12 +679,31 @@ static void DrawDayMarker() {
     Gfx::TextC(buf, p, 34 * s, Fade(Color{236, 226, 208, 255}, 0.72f), Gfx::fHand);
 }
 
+// The room the last draw used, so the OV_DEBUG trace can name it: a --shot
+// capture could not be attributed to a room from the picture alone, and a
+// framing review of "the street" turned out to be looking at the study.
+static RoomId g_drawnRoom = ROOM_NONE;
+
 void DrawWorldForStep() {
     const Scene& s = G.scenes[G.sceneIdx];
     RoomId room = s.room;
     // a ST_ROOM step can change the room mid-scene; the interpreter stores it in walk bounds
     for (int i = 0; i <= G.stepIdx && i < (int)s.steps.size(); i++)
         if (s.steps[i].kind == ST_ROOM) room = (RoomId)s.steps[i].i0;
+    // OV_ROOM=<id> forces the room drawn in shot mode. Rooms that only appear
+    // mid-scene (the street is three steps inside day4, behind two dialogue
+    // cards) could not be photographed at all before this, so a layout review of
+    // them was guesswork. Capture hook only: g_shot, and never in play.
+    if (g_shot && getenv("OV_ROOM")) {
+        const int forced = atoi(getenv("OV_ROOM"));
+        if (forced > 0 && forced < ROOM_BLACK) room = (RoomId)forced;
+    }
+    if (room != g_drawnRoom) {
+        g_drawnRoom = room;
+        // OV_DEBUG only: a shot script can then say which room it photographed
+        // instead of guessing from the picture.
+        if (getenv("OV_DEBUG")) Log::Event("ROOM", "frame %d draw %d", g_frame, (int)room);
+    }
 
     Camera3D cam;
     if (G.firstPerson) {
@@ -1190,13 +1209,20 @@ static void Frame() {
     }
 
     // ---- draw
-    if (getenv("OV_DEBUG") && g_frame < 40) TraceLog(LOG_INFO, "frame %d scene=%d step=%d fade=%.2f kind=%s text=%.48s", g_frame, G.sceneIdx, G.stepIdx,
+    // room= is in the trace because a --shot capture could not be attributed to
+    // a room from the picture alone: two rooms share a palette and a camera in
+    // the same place, and a framing review of "the street" turned out to be the
+    // study. Now every capture says which room it is.
+    if (getenv("OV_DEBUG") && g_frame < 40) TraceLog(LOG_INFO, "frame %d room=%d scene=%d step=%d fade=%.2f kind=%s text=%.48s", g_frame, (int)g_drawnRoom, G.sceneIdx, G.stepIdx,
                  G.fade, StepKindName(G.stepIdx >= 0 && G.stepIdx < (int)G.scenes[G.sceneIdx].steps.size()
                                           ? G.scenes[G.sceneIdx].steps[G.stepIdx].kind : ST_SAY),
                  G.stepIdx >= 0 && G.stepIdx < (int)G.scenes[G.sceneIdx].steps.size()
                      ? G.scenes[G.sceneIdx].steps[G.stepIdx].text.c_str() : "");
     // QA readout for the escalation: focus, the swim in his head and the tilt it
     // produces. Only with OV_DEBUG, so a normal run prints nothing extra.
+    // which room the frame being captured is really showing, every second
+    if (getenv("OV_DEBUG") && (g_frame % 60) == 0)
+        Log::Event("ROOM", "frame %d now %d", g_frame, (int)g_drawnRoom);
     if (getenv("OV_DEBUG") && (g_frame % 90) == 0)
         TraceLog(LOG_INFO, "esc frame=%d step=%d kind=%s text=%.40s dizzy=%.2f inStudy=%d",
                  g_frame, G.stepIdx,

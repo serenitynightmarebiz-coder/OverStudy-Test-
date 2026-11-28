@@ -53,6 +53,18 @@ Lessons for the next incident:
 - Lost for good: any `.polydev` reference rows that were only ever copied through temp dirs and
   never read or written inside a captured session.
 
+- Room layouts have two gates now, because they answer different questions.
+  `tools/roomcheck.py` says whether the furniture fits (walls, doorways,
+  interpenetration); `tools/framing.py` says whether the camera sees it
+  (projected coverage, the centre band, empty stripes, props dressed behind the
+  camera). A room can pass the first and still photograph as a stage with a
+  floor — that is exactly what the rooftop did.
+- `OV_ROOM=<id> ./build/overstudy --shot <scene> <frames>` forces the drawn room
+  in shot mode. Rooms that only exist mid-scene (the street is three steps into
+  day 4, behind two dialogue cards) could not be photographed at all before it,
+  so a layout review of them was guesswork. `OV_DEBUG=1` also writes
+  `[ROOM] frame N draw R` lines to `logs/`, which is how a capture is attributed
+  to a room: "the night street" in one review turned out to be the study.
 - Capture comparisons must hold the capture mode constant: `OV_COLOR=1` enables the
   colour-graded post path and lifts luma substantially (study day 38 → 49; study
   night 4.9 → 18.8). A "regression" in night brightness (18.6 → 4.9) was traced to
