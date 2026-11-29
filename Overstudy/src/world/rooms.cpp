@@ -158,7 +158,8 @@ static void WindowBack(float x, float y, float z, float w, float h, bool lit) {
 // hidden behind it: every side window in the game was a tall black void with no
 // panes. This builds the whole assembly on the room side of the wall instead.
 // side = +1 for a wall on the +X side of the room, -1 for one on -X.
-static void WindowSide(float x, float y, float z, float w, float h, bool lit, int side) {
+static void WindowSide(float x, float y, float z, float w, float h, bool lit, int side,
+                       float emis = 1.0f) {
     const float s = side > 0 ? -1.0f : 1.0f;      // direction into the room
     Color frame = C(126, 118, 104);
     Box(Vector3{ x, y, z }, 0.02f, h, w, C(18, 20, 26));                       // opening
@@ -174,9 +175,9 @@ static void WindowSide(float x, float y, float z, float w, float h, bool lit, in
         // a light albedo, so a panel behind it was occluded and every window came
         // out as a dark hole. 0.028 is closer to the room than the glass at 0.020.
         Gfx::EmissiveBox(Vector3{ x + s * 0.028f, y - h * 0.12f, z }, Vector3{ 0.006f, h * 0.66f, w * 0.80f },
-                         C(146, 128, 96));
+                         Mul(C(146, 128, 96), emis));
         Gfx::Glow(Vector3{ x + s * 0.05f, y - h * 0.08f, z }, std::max(w, h) * 0.95f,
-                  Color{ 150, 128, 88, 90 });
+                  Color{ 150, 128, 88, (unsigned char)std::min(255.0f, 90 * emis) });
     }
     Box(Vector3{ x + s * 0.020f, y, z }, 0.02f, h * 0.94f, w * 0.94f,
         lit ? C(96, 100, 108) : C(30, 34, 44));                                // glass
@@ -403,32 +404,46 @@ static void RoomStudy(float t) {
     Box(Vector3{ -1.55f, 0.26f, 1.10f }, 1.10f, 0.52f, 2.00f, C(56, 52, 58));
     Box(Vector3{ -1.55f, 0.56f, 1.10f }, 1.02f, 0.14f, 1.90f, C(150, 148, 156));
     Box(Vector3{ -1.55f, 0.66f, 0.35f }, 0.70f, 0.12f, 0.34f, C(196, 192, 200));
-    // shelf of textbooks
-    Box(Vector3{ 1.30f, 1.55f, -2.10f }, 1.40f, 0.05f, 0.30f, C(88, 66, 48));
-    for (int i = 0; i < 9; i++)
-        Box(Vector3{ 0.78f + i * 0.13f, 1.72f, -2.10f }, 0.09f,
+    // shelf of textbooks, moved off the back-right corner so the wardrobe can
+    // own it: the reference frame's right third is one tall dark mass, and two
+    // half-height objects there read as clutter instead of a silhouette.
+    Box(Vector3{ 0.30f, 1.55f, -2.10f }, 1.10f, 0.05f, 0.30f, C(88, 66, 48));
+    for (int i = 0; i < 7; i++)
+        Box(Vector3{ -0.10f + i * 0.13f, 1.72f, -2.10f }, 0.09f,
             0.28f + (i % 3) * 0.03f, 0.24f, (i % 2) ? C(112, 48, 44) : C(44, 58, 92));
     // desk + lamp, pushed back against the wall so he works facing the plaster
     // (the beat is a boy at a desk with the room dark behind him)
     rlPushMatrix();
     rlTranslatef(0.0f, 0.0f, -1.75f);
     StudyDesk(t, true);
-    // the lamp's pool on the desktop and the wall behind, placed where the lamp
-    // actually is (-0.50,-1.75 after the translate) so the hotspot lands on the
-    // papers, not the middle of the room
-    Gfx::LightPool(Vector3{ -0.45f, 0.765f, -1.85f }, 1.20f, Color{ 255, 202, 146, 210 });
-    Gfx::LightPool(Vector3{ -0.50f, 1.05f, -2.05f }, 1.10f, Color{ 255, 190, 128, 150 });
+    // The desk lamp is ON and is the near-field practical: the bulb overhead
+    // carries the room, but it is 3 m from the bed and its falloff dies before the
+    // near foreground, which is the part of the owner's frame that reads lit
+    // (bottom-left 40.6). Spill only, drawn as light on the surfaces it hits.
+    Gfx::LightPool(Vector3{ -0.45f, 0.765f, -1.85f }, 1.40f, Color{ 255, 206, 152, 190 });
+    Gfx::LightPool(Vector3{ -0.50f, 1.05f, -2.05f }, 1.20f, Color{ 255, 190, 128, 145 });
     rlPopMatrix();
-    // The lamp's glow, in WORLD space. Called inside the desk's translate block it
-    // was drawn at the lamp's local position, i.e. 1.75 m behind the wall, which
-    // is why the bulb had an emissive sphere and no visible halo.
-    Gfx::Glow(Vector3{ -0.34f, 1.03f, -1.81f }, 0.60f, Color{ 255, 206, 148, 200 });
-    Gfx::Glow(Vector3{ -0.34f, 1.03f, -1.81f }, 1.35f, Color{ 255, 176, 104, 80 });
-    // The chair is a real CC0 pack chair pushed in under the desk, not the
-    // procedural block that used to sit between camera and desktop and read as a
-    // dark monitor. +90 because the pack's backrest is on its local -X, so this
-    // is the one rotation that has its occupant facing the wall.
-    Scenery("alex_chair02", 0.06f, -1.36f, 90.0f, 0.42f);
+    // In world space: called inside the desk's translate block the halo landed
+    // 1.75 m behind the wall, so the bulb had an emitter and no visible glow.
+    Gfx::Glow(Vector3{ -0.34f, 1.03f, -1.81f }, 0.60f, Color{ 255, 206, 148, 160 });
+    Gfx::Glow(Vector3{ -0.34f, 1.03f, -1.81f }, 1.35f, Color{ 255, 176, 104, 60 });
+    // The room's one practical is a bare bulb over the desk: cord, shade and an
+    // emitting bulb, so the light the walls answer has a visible source. The desk
+    // lamp stays as furniture but is dark - two lit practicals in one room is
+    // exactly the flat wash the PSX references avoid.
+    Cyl(Vector3{ -0.35f, 2.60f, -1.55f }, Vector3{ -0.35f, 2.24f, -1.55f },
+        0.012f, 0.012f, 6, C(28, 26, 24));
+    Cyl(Vector3{ -0.35f, 2.26f, -1.55f }, Vector3{ -0.35f, 2.18f, -1.55f },
+        0.10f, 0.045f, 10, C(58, 52, 44));
+    DrawSphereEx(Vector3{ -0.35f, 2.12f, -1.55f }, 0.048f, 8, 6, Color{ 255, 238, 206, 255 });
+    Gfx::Glow(Vector3{ -0.35f, 2.12f, -1.55f }, 0.55f, Color{ 255, 226, 176, 190 });
+    Gfx::Glow(Vector3{ -0.35f, 2.12f, -1.55f }, 1.60f, Color{ 255, 196, 132, 70 });
+    // The chair is the object the reference frame puts dead centre and lights
+    // brightest - a pale wooden chair. This room had a dark GLB chair there, so
+    // the middle of every study frame was a silhouette and measured 22 against
+    // the reference's 41 no matter how the room was lit. Procedural, because the
+    // pack chair has no light variant and its silhouette is what was wrong.
+    Chair(Vector3{ -0.22f, 0.0f, -0.96f }, 0.0f, C(152, 134, 108));
     // The room the player spends the most steps in read as plaster and a bed
     // once the shells stopped baking their own furniture. Rug, floor papers, a
     // wash basket and a bedside table restore the density without inventing a
@@ -440,6 +455,15 @@ static void RoomStudy(float t) {
     Box(Vector3{ -1.55f, 0.585f, -0.14f }, 0.50f, 0.03f, 0.46f, C(84, 64, 46));
     Cyl(Vector3{ -1.60f, 0.60f, -0.14f }, Vector3{ -1.60f, 0.74f, -0.14f },
                    0.10f, 0.06f, 10, C(96, 88, 74));
+    // ...and it is ON. The reference frame's bottom-left is the brightest band
+    // (40.6) and it is the bed end nearest the camera: the ceiling bulb is 3 m
+    // away over the desk and reaches that corner at a third of its strength. This
+    // is the near-field source, and it is a fixture the room already had - the
+    // alternative was turning the ambient up until the far corner went grey.
+    Cyl(Vector3{ -1.60f, 0.745f, -0.14f }, Vector3{ -1.60f, 0.775f, -0.14f },
+        0.075f, 0.055f, 10, Color{ 255, 232, 190, 255 });
+    Gfx::Glow(Vector3{ -1.60f, 0.80f, -0.14f }, 0.70f, Color{ 255, 206, 150, 170 });
+    Gfx::LightPool(Vector3{ -1.55f, 0.02f, 0.35f }, 1.90f, Color{ 255, 194, 138, 150 });
     // dropped papers by the bed and a basket of laundry
     for (int i = 0; i < 3; i++)
         Gfx::TexBox(Vector3{ -0.72f + i * 0.05f, 0.012f + i * 0.008f, 1.52f - i * 0.06f },
@@ -447,17 +471,21 @@ static void RoomStudy(float t) {
                     C(206, 200, 186), 2.4f);
     Box(Vector3{ 1.52f, 0.24f, 0.62f }, 0.42f, 0.48f, 0.54f, C(74, 68, 58));
     Box(Vector3{ 1.52f, 0.50f, 0.62f }, 0.36f, 0.10f, 0.46f, C(52, 50, 48));
-    // The owner's reference frame has a tall dark wardrobe against the right
-    // wall; this room had bare plaster there, which is the one quadrant that
-    // stayed bright while the rest of the room sat in lamp light. It is dressing
-    // the reference shows and the room was missing.
-    Box(Vector3{ 1.62f, 1.02f, -0.62f }, 0.62f, 2.04f, 1.30f, C(52, 44, 38));
-    Box(Vector3{ 1.60f, 1.02f, -0.62f }, 0.02f, 1.92f, 1.18f, C(64, 54, 46));
-    Box(Vector3{ 1.585f, 1.02f, -0.62f }, 0.02f, 0.02f, 1.18f, C(38, 32, 28));   // door split
-    Box(Vector3{ 1.575f, 1.02f, -0.20f }, 0.03f, 0.16f, 0.03f, C(150, 140, 112)); // handle
+    // The owner's reference frame has one tall dark mass filling the right third,
+    // floor to near ceiling. Standing it against the right wall mid-room left the
+    // back-right corner bright and busy against the shelf; in the corner it
+    // occludes that wall AND gives the frame the silhouette the reference has.
+    Box(Vector3{ 1.58f, 1.26f, -1.75f }, 0.72f, 2.52f, 1.05f, C(52, 44, 38));
+    Box(Vector3{ 1.56f, 1.10f, -1.75f }, 0.02f, 2.08f, 0.93f, C(64, 54, 46));
+    Box(Vector3{ 1.545f, 1.10f, -1.75f }, 0.02f, 0.02f, 0.93f, C(38, 32, 28));   // door split
+    Box(Vector3{ 1.535f, 1.10f, -1.34f }, 0.03f, 0.16f, 0.03f, C(150, 140, 112)); // handle
     // window onto the street. At night it was a black-blue panel two metres from
     // the spawn, so the glass carries a street-lamp reflection instead.
-    WindowSide(2.03f, 1.55f, 0.60f, 1.10f, 1.20f, true, +1);
+    // Dimmed for the reference: its right third is the darkest part of the frame,
+    // and this pane was the only bright surface on that side (35.5 against a band
+    // that should read as shadow). The study now has two practicals whose falloff
+    // does the work, so the window does not have to be a light source as well.
+    WindowSide(2.03f, 1.55f, 0.60f, 1.10f, 1.20f, true, +1, 0.62f);
     // Dimmer than it was: in the reference frame the right-hand corner is the
     // darkest part of the room, and this cool spill was lifting it by 12 levels
     // over the owner's shot.
@@ -465,13 +493,14 @@ static void RoomStudy(float t) {
     // reference frame has the near foreground lit while the far-right corner is
     // black. A single point light cannot do both, so the foreground lift is a
     // floor pool (the same tool the other rooms use) and the corner stays dark.
-    Gfx::LightPool(Vector3{ -1.15f, 0.02f, 1.50f }, 2.80f, Color{ 255, 190, 132, 255 });
-    Gfx::LightPool(Vector3{ -0.75f, 0.02f, 1.90f }, 1.60f, Color{ 255, 200, 150, 220 });
-    Gfx::LightPool(Vector3{ 0.10f, 0.02f, 0.85f }, 2.00f, Color{ 255, 196, 140, 180 });
+    // Kept, but small: with FS_LIT alive the bulb does the work and these only
+    // warm the floor where the bulb's own falloff has already died.
+    Gfx::LightPool(Vector3{ -1.15f, 0.02f, 1.50f }, 2.80f, Color{ 255, 190, 132, 120 });
+    Gfx::LightPool(Vector3{ -0.75f, 0.02f, 1.90f }, 1.60f, Color{ 255, 200, 150, 95 });
     // The bed and the near floor are what the reference frame shows lit at the
     // bottom-left; a floor pool alone barely reached them, so the bed carries its
     // own soft warm bounce.
-    Gfx::Glow(Vector3{ -1.35f, 0.95f, 1.30f }, 1.35f, Color{ 210, 158, 108, 120 });
+    Gfx::Glow(Vector3{ -1.35f, 0.95f, 1.30f }, 1.35f, Color{ 210, 158, 108, 60 });
     Gfx::Glow(Vector3{ 1.86f, 1.52f, 0.60f }, 0.80f, Color{ 92, 96, 120, 95 });
     Gfx::LightPool(Vector3{ 1.30f, 0.02f, 0.60f }, 0.90f, Color{ 60, 64, 84, 20 });
     // door
@@ -481,7 +510,9 @@ static void RoomStudy(float t) {
     SidePoster(-2.07f, 1.78f, 1.55f, 0.90f, 1.15f, C(58, 66, 104));
     SidePoster(-2.07f, 1.62f, 0.35f, 0.70f, 0.90f, C(96, 52, 48));
     Scenery("bin_plastic2", 1.40f, 1.70f, 0.4f, 1.0f);
-    Scenery("coat_hook_metal1", 1.20f, -2.14f, 0.0f, 1.0f, 1.60f);
+    // Moved off the back-right wall: that corner is the wardrobe now, and the
+    // hook sat inside its carcase (roomcheck: 0.28 m too close).
+    Scenery("coat_hook_metal1", -1.55f, -2.14f, 0.0f, 1.0f, 1.60f);
     // The story puts three objects in this room and it had none of them: the
     // mirror Simon can't recognise himself in, the tea that goes cold, and the
     // clock he hears losing time.

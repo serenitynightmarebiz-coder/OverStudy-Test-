@@ -49,6 +49,7 @@ Texture2D tex[TEX_COUNT] = {};
 Texture2D glowTex = {};                 // radial falloff sprite (MakeGlow)
 Camera3D camStore = {};                 // live camera for billboard glows
 int locGrime = -1;
+int locGamma = -1;
 
 // Radial falloff sprite used for every lamp halo and light pool: a small
 // white disc whose alpha falls off smoothly, tinted per call.
@@ -303,6 +304,7 @@ const char* FS_LIT =
 "uniform vec3 camPos;\n"
 "uniform float mottleFade;\n"
 
+"uniform float gamma;\n"
 "out vec4 finalColor;\n"
 "void main(){\n"
 // Immediate-mode geometry (DrawCubeV/DrawCylinderEx) does not reliably bind the
@@ -350,7 +352,12 @@ const char* FS_LIT =
 "    N = normalize(cross(dFdx(vPos), dFdy(vPos)));\n"
 "    if (dot(N, camPos - vPos) < 0.0) N = -N;\n"
 "  }\n"
-"#endif\n"
+// There used to be an #endif here, left behind when the USE_VNRM variant was
+// deleted. With no matching #if the fragment shader could not compile at all
+// ("preprocessor error: #endif without #if"), LoadShaderFromMemory fell back to
+// raylib's default shader, UseLit() silently no-opped, and every GLB - the room
+// shells, the props, the cast - was drawn as texture * tint with no lamp term.
+// That is why walls never answered OV_LAMP: they were never lit.
 "  vec3 Ld = lightPos - vPos;\n"
 "  float dist = length(Ld);\n"
 "  vec3 L = Ld / max(dist, 0.0001);\n"
@@ -369,7 +376,13 @@ const char* FS_LIT =
 "  float d = length(camPos - vPos);\n"
 "  float f = 1.0 - exp(-fogDensity * d);\n"
 "  vec3 col = mix(lit, fogColor, clamp(f, 0.0, 1.0));\n"
-"  finalColor = vec4(col, 1.0);\n"
+// The same contrast curve the CPU path ends with (Shade(), OV_GAMMA, default
+// 1.45), applied at the same point - after the fog mix. Without it a GLB wall
+// was linear while the procedural props standing in front of it were curved, so
+// one room showed two different black levels; with it, the ambient values that
+// were authored for Shade() mean the same thing on both paths.
+"  col = pow(max(col, vec3(0.0)), vec3(gamma));\n"
+"  finalColor = vec4(clamp(col, 0.0, 1.0), 1.0);\n"
 "}\n";
 
 // PSX vertex-snap pass. The world is lit on the CPU in Shade(), so this shader
@@ -607,6 +620,7 @@ void Init() {
         locFogDen = GetShaderLocation(shLit, "fogDensity");
         locCamPos = GetShaderLocation(shLit, "camPos");
         locGrime = GetShaderLocation(shLit, "grimeBase");
+        locGamma = GetShaderLocation(shLit, "gamma");
         if (getenv("OV_DEBUG")) {
             TraceLog(LOG_INFO, "LIT locs: pos=%d col=%d range=%d amb=%d fog=%d den=%d cam=%d",
                      locLightPos, locLightCol, locLightRange, locAmbient,
@@ -656,20 +670,14 @@ void SetLight(Vector3 pos, Color col, float range, Color ambient, Color fog, flo
     // Capture-only: OV_FOG scales the density, so an exterior view can be judged
     // without the interior-tuned fog swallowing everything past 25 m.
     if (getenv("OV_FOG")) fogDen *= (float)atof(getenv("OV_FOG"));
-    // Models are drawn with raylib's default shader and lit per-vertex in the
-    // asset itself, so the only lever a room has over them is the per-draw tint.
-    // Daytime stays white: the bake already reads correctly. At night the tint
-    // becomes the desk lamp - warm, and dim enough that the far side of the room
-    // falls into black, which is what makes a night read as night.
-    const float ambSum = (ambCol.r + ambCol.g + ambCol.b) / 3.0f;
-    const float night = 1.0f - std::clamp(ambSum / 27.0f, 0.0f, 1.0f);
-    const Color warm = { lampCol.r, (unsigned char)(lampCol.g * 0.80f),
-                         (unsigned char)(lampCol.b * 0.55f), 255 };
-    auto mixc = [&](unsigned char d, float w) {
-        const float v = d + ((float)w * 0.46f - d) * night;
-        return (unsigned char)std::clamp(v, 0.0f, 255.0f);
-    };
-    drawTint = Color{ mixc(255, warm.r), mixc(255, warm.g), mixc(255, warm.b), 255 };
+    // The per-draw tint used to carry the whole night look: models were drawn
+    // with raylib's default shader, so a per-draw tint was the only lever a room
+    // had over them, and at night it was dimmed to 0.46 of a warm colour. Once
+    // FS_LIT started compiling (an orphan #endif had kept it dead), that tint was
+    // multiplied by the shader's own ambient and lamp terms - dimming the room
+    // twice and putting the study at luma 6 against the reference's 37. The tint
+    // is identity now: warmth and falloff come from lightColor in the shader.
+    drawTint = WHITE;
     // Both lit shaders get the room's state here, not in PushLit alone. PushLit is
     // called from the prop/cast/scenery paths, but the study draws its shell on a
     // path that never called it: shLitN (which UseLit prefers when it compiles)
@@ -723,6 +731,16 @@ void UseLit(Model& m) {
 // costs one uniform per model draw and no texture memory.
 static float grimeBaseY = 1e6f;
 
+// One contrast curve for both lighting paths. Shade() bakes it on the CPU for
+// immediate-mode geometry; FS_LIT applies it for GLB models. Two constants that
+// were meant to be one would drift, and a room holding both a cube and a wall
+// would show two black levels.
+static float Gamma() {
+    static float g = -1.0f;
+    if (g < 0.0f) { const char* e = getenv("OV_GAMMA"); g = e ? (float)atof(e) : 1.45f; }
+    return g;
+}
+
 void SetGrime(float baseY) {
     grimeBaseY = baseY;
     if (shLit.id > 0 && locGrime >= 0)
@@ -733,11 +751,22 @@ void ClearGrime() { SetGrime(1e6f); }
 
 // Push the current lamp/fog/camera state into shLit. Call once per frame before
 // drawing any UseLit() model; raylib supplies mvp/matModel/matNormal itself.
+// Ambient gain, shared by both lighting paths. The rooms' ambient colours were
+// authored while FS_LIT could not compile: at night the visible light came from
+// drawn LightPools, by day from raylib's default shader (texture * white tint).
+// Neither ever multiplied the authored ambient. With real lighting a daytime
+// room authored at 80/255 lands at luma 22 instead of the ~110 the old tint path
+// gave, so the same number now means something different. This is that factor:
+// daytime rooms return to their old brightness, and any room with a different
+// intent overrides it in its own SetLight call (the study's night does).
+static const float kAmbGain = 2.8f;
+
 void PushLit() {
     if (shLit.id <= 0) return;
     auto col3 = [](Color c) { return std::array<float, 3>{ c.r / 255.0f, c.g / 255.0f, c.b / 255.0f }; };
     auto p3 = [](Vector3 v) { return std::array<float, 3>{ v.x, v.y, v.z }; };
     auto lc = col3(lampCol), ac = col3(ambCol), fc = col3(fogCol);
+    for (float& c : ac) c *= kAmbGain;
     auto lp = p3(lampPos), cp = p3(camPosStore);
     if (locLightPos >= 0) SetShaderValue(shLit, locLightPos, lp.data(), SHADER_UNIFORM_VEC3);
     if (locLightCol >= 0) SetShaderValue(shLit, locLightCol, lc.data(), SHADER_UNIFORM_VEC3);
@@ -746,6 +775,10 @@ void PushLit() {
     if (locFog >= 0) SetShaderValue(shLit, locFog, fc.data(), SHADER_UNIFORM_VEC3);
     if (locFogDen >= 0) SetShaderValue(shLit, locFogDen, &fogDen, SHADER_UNIFORM_FLOAT);
     if (locCamPos >= 0) SetShaderValue(shLit, locCamPos, cp.data(), SHADER_UNIFORM_VEC3);
+    if (locGamma >= 0) {
+        float g = Gamma();
+        SetShaderValue(shLit, locGamma, &g, SHADER_UNIFORM_FLOAT);
+    }
     // The normal-mapped variant is what every GLB (room shell, props, cast) is
     // drawn with. Its locations were looked up but never written, so all of those
     // objects were lit by whatever defaults the shader shipped with and ignored
@@ -761,7 +794,8 @@ Color Shade(Vector3 at, Color base) {
     float att = 1.0f - d / (lampRange > 0.001f ? lampRange : 0.001f);
     if (att < 0.0f) att = 0.0f;
     att *= att;
-    float ar = ambCol.r / 255.0f, ag = ambCol.g / 255.0f, ab = ambCol.b / 255.0f;
+    float ar = ambCol.r / 255.0f * kAmbGain, ag = ambCol.g / 255.0f * kAmbGain,
+          ab = ambCol.b / 255.0f * kAmbGain;
     float lr = lampCol.r / 255.0f * att * 1.25f;
     float lg = lampCol.g / 255.0f * att * 1.25f;
     float lb = lampCol.b / 255.0f * att * 1.25f;
@@ -782,7 +816,7 @@ Color Shade(Vector3 at, Color base) {
     // small lit pool, which needs the mid-tones pulled down hard while the lamp
     // core keeps its brightness. OV_GAMMA tunes it for capture A/B.
     static float gam = -1.0f;
-    if (gam < 0.0f) { const char* e = getenv("OV_GAMMA"); gam = e ? (float)atof(e) : 1.45f; }
+    if (gam < 0.0f) gam = Gamma();
     if (gam != 1.0f) { r = powf(r, gam); g = powf(g, gam); b = powf(b, gam); }
     if (r > 1.0f) r = 1.0f;
     if (g > 1.0f) g = 1.0f;

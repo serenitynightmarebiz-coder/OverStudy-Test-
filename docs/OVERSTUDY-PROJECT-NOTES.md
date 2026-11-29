@@ -70,3 +70,67 @@ Lessons for the next incident:
   night 4.9 → 18.8). A "regression" in night brightness (18.6 → 4.9) was traced to
   comparing a graded capture against an ungraded one — the shader refactor in
   f34a856 changed nothing. Measure like against like, or not at all.
+
+## The lit shader never compiled (2026-11-29)
+
+`FS_LIT` carried a stray `#endif` left behind when the `USE_VNRM` variant was
+deleted. With no matching `#if` the fragment shader could not compile:
+
+```
+WARNING: SHADER: [ID 5] Compile error: 0:34(1): preprocessor error: #endif without #if
+WARNING: SHADER: Failed to load custom shader code, using default shader
+```
+
+`LoadShaderFromMemory` fell back to raylib's default program, `UseLit()`
+silently no-opped, and every GLB — room shells, props, the cast — was drawn as
+`texture * tint` with **no lamp term at all**. Consequences that had been
+mistaken for art problems for weeks:
+
+- walls could never answer the lamp: moving it, or changing its range, left them
+  at exactly the same value;
+- night rooms had to be faked with `Gfx::LightPool`/`Glow` blobs, because the
+  real falloff did not exist;
+- the per-draw tint in `SetLight` was dimmed to 0.46-of-warm at night to fake
+  darkness, and once the shader worked that dimmed the room a second time
+  (study luma 6 against the reference's 37).
+
+Fixed, plus the two things that were hidden behind it:
+
+- `FS_LIT` now ends with the **same** contrast curve as `Shade()` (`Gfx::Gamma()`,
+  `OV_GAMMA`, 1.45). One curve, one home: otherwise a GLB wall is linear while
+  the procedural props in front of it are curved, and one room shows two black
+  levels.
+- `kAmbGain` (2.8, both paths). The rooms' ambient colours were authored while
+  the shader was dead — by day the visible light came from the default shader,
+  by night from drawn pools — so no authored ambient value was ever multiplied
+  by anything. With real lighting a daytime room authored at 80/255 landed at 22
+  instead of ~110. The gain restores daytime; a room with a different intent
+  overrides it (the study's night is explicit).
+
+Gates, both written before the fix and watched red:
+
+- `tools/test_lamp_response.py` — moves the lamp across the room and asserts the
+  **left wall and back wall move in opposite directions** (≥6 luma each). A global
+  exposure change cannot satisfy a directional pair. Red on the old code
+  (+0.0 / +0.6), green after (+35.1 / +9.1).
+- `tools/test_study_light.py` — the study's regional ladder against the owner's
+  reference frame, plus "the bright wall beats the dark corner".
+
+## Never delete `.git/objects/**/.l2s.tmp_*` (2026-11-29)
+
+This filesystem (l2s) stores large files as `<name>` symlinks to
+`<name>.0001`. A `git gc` that was interrupted left 238 of them behind and
+`git count-objects` reported them as **315.7 MiB of "garbage"** — but they were
+the live pack content. Deleting them destroyed the object store (`fatal: bad
+object HEAD`). Room was freed by recovering, not by deleting:
+
+1. `git clone --no-checkout --single-branch` into a temp dir (the remote had
+   every commit, so nothing was lost);
+2. move the new `.git` into place and **rewrite the absolute symlink targets**
+   (they point at the temp path after a move): `find .git -type l` →
+   replace the temp prefix;
+3. `git reset` to rebuild the index the `--no-checkout` clone left empty.
+
+Net: `.git` 225 MB → 54.7 MB with `git fsck` clean. Real space savings that day
+came from bun's package cache (946 MB, re-downloadable) and the watch-skill's
+video cache (467 MB), taking the disk from 2.2 GB to 3.6 GB free.

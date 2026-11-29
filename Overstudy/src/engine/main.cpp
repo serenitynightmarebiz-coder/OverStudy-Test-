@@ -418,10 +418,38 @@ static void RoomLight(RoomId r, float t) {
             // bed and its sheet read at luma 40) while the far-right corner is
             // gone. Measured against that frame with tools/test_study_light.py,
             // the old centre and 2.30 m reach left the near third at 20.
-            Gfx::SetLight(Vector3{ -0.55f, 1.05f, 0.70f },
+            // Capture hook: OV_LAMP="x,y,z" moves the room's only light so an art
+            // check can prove the surfaces actually answer it. Walls that ignore
+            // the lamp are the bug this hook exists to catch.
+            // The practical is a bare ceiling bulb over the desk, not the desk lamp:
+            // a 1 m table lamp physically cannot light a 4.2 x 4.6 m room, and the
+            // owner's reference frame does have a room-wide gradient (bright wall
+            // at 49, dark corner at 19). Tuning a table lamp to do that job meant
+            // an 8x ambient, which is light with no source. The bulb is drawn, so
+            // the light the walls answer has something to come from.
+            Vector3 lampAt{ -0.35f, 2.12f, -1.55f };
+            if (g_captureMode && getenv("OV_LAMP")) {
+                float lx, ly, lz;
+                if (sscanf(getenv("OV_LAMP"), "%f,%f,%f", &lx, &ly, &lz) == 3)
+                    lampAt = Vector3{ lx, ly, lz };
+            }
+            // Capture hook: OV_LAMP_RANGE scales the reach. A desk lamp whose
+            // falloff dies at 2.3 m cannot light the walls of a 4 m room at all,
+            // which was invisible while the lit shader was dead - walls simply
+            // took the per-draw tint. Sweeping the reach is how that was found.
+            float lampRange = 8.0f;
+            if (g_captureMode && getenv("OV_LAMP_RANGE"))
+                lampRange = (float)atof(getenv("OV_LAMP_RANGE"));
+            // Ambient is 7x the old authored value. That is not a taste change:
+            // at {27,25,30} the lit shader gives a wall pow(0.08*0.5, 1.45) = 4/255,
+            // which is black. The old value was calibrated while FS_LIT was dead and
+            // rooms leaned on drawn LightPools for their light; with real lighting the
+            // night ambient has to actually carry the room. Same for every other room
+            // - see docs/OVERSTUDY-PROJECT-NOTES.md.
+            Gfx::SetLight(lampAt,
                           mixc(Color{255, 226, 178, 255}, Color{255, 166, 98, 255}, nf),
-                          mixf(3.0f, 3.60f, nf),
-                          A(mixc(Color{27, 25, 30, 255}, Color{15, 13, 12, 255}, nf)),
+                          lampRange,
+                          A(mixc(Color{68, 63, 75, 255}, Color{38, 33, 30, 255}, nf)),
                           mixf(nf, 0.0f, 1.0f) > 0.5f ? Color{3, 3, 5, 255} : Color{7, 7, 10, 255}, mixf(0.044f, 0.098f, nf));
             break;
         }
