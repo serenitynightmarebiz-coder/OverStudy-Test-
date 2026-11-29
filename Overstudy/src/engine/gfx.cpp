@@ -339,6 +339,13 @@ const char* FS_LIT =
 "  vec3 N;\n"
 "  if (dot(vNrm, vNrm) > 0.0001) {\n"
 "    N = normalize(vNrm);\n"
+// Two-sided: a room shell is authored with outward normals and viewed from
+// inside, so the lamp behind the wall's own front face could never light it -
+// walls responded to ambient and to nothing else, which is why moving the light
+// or changing its range left them at exactly the same value. Flip a normal that
+// faces away from the camera. Characters and props keep their normals because
+// their visible faces already point at the viewer.
+"    if (dot(N, camPos - vPos) < 0.0) N = -N;\n"
 "  } else {\n"
 "    N = normalize(cross(dFdx(vPos), dFdy(vPos)));\n"
 "    if (dot(N, camPos - vPos) < 0.0) N = -N;\n"

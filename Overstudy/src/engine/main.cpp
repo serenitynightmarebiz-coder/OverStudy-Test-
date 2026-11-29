@@ -413,11 +413,16 @@ static void RoomLight(RoomId r, float t) {
             // flat brown void with the shelf niche as the only landmark. The
             // ember ambient still keeps the far wall black, but the desk, chair
             // and lamp return as shapes.
-            Gfx::SetLight(Vector3{ -0.34f, 1.02f, 0.02f },
+            // The fixture sits a little toward the player and reaches further at
+            // night: the owner's reference frame has a lit near foreground (the
+            // bed and its sheet read at luma 40) while the far-right corner is
+            // gone. Measured against that frame with tools/test_study_light.py,
+            // the old centre and 2.30 m reach left the near third at 20.
+            Gfx::SetLight(Vector3{ -0.55f, 1.05f, 0.70f },
                           mixc(Color{255, 226, 178, 255}, Color{255, 166, 98, 255}, nf),
-                          mixf(3.0f, 2.30f, nf),
-                          A(mixc(Color{27, 25, 30, 255}, Color{10, 8, 7, 255}, nf)),
-                          Color{7, 7, 10, 255}, mixf(0.044f, 0.098f, nf));
+                          mixf(3.0f, 3.60f, nf),
+                          A(mixc(Color{27, 25, 30, 255}, Color{15, 13, 12, 255}, nf)),
+                          mixf(nf, 0.0f, 1.0f) > 0.5f ? Color{3, 3, 5, 255} : Color{7, 7, 10, 255}, mixf(0.044f, 0.098f, nf));
             break;
         }
         // The scolding happens in this room and it measured dark enough that the

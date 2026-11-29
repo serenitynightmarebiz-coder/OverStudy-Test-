@@ -75,6 +75,13 @@ static bool DrawGlbShell() {
         g_shellLoaded = true;
     }
     if (!g_shellLoaded) return false;
+    // Re-assert the lit shader on every draw. It used to be set once, right after
+    // LoadModel - and if that first load happened before shLit compiled, UseLit
+    // returned early and the shell kept raylib's default shader for the rest of
+    // the session. The shell then responded only to the per-draw tint (ambient)
+    // and to nothing else, which is exactly the "lighting is messed up" symptom:
+    // walls that ignore the lamp. Idempotent and cheap.
+    Gfx::UseLit(g_shellModel);
     Gfx::PushLit();
     Gfx::SetGrime(0.0f);   // skirting and the low ends of walls are the dirty part
     DrawModel(g_shellModel, Vector3{ 0, 0, 0 }, 1.0f, Gfx::LitTint());
@@ -209,8 +216,15 @@ static void DeskLamp(Vector3 base, float t) {
                    0.035f, 0.085f, 8, C(104, 92, 72));
     // bulb glow
     float pulse = 1.0f + sinf(t * 1.7f) * 0.02f;
-    Sph(Vector3{ base.x + 0.16f, base.y + 0.285f, base.z - 0.12f },
-                 0.030f * pulse, 6, 5, C(255, 238, 200));
+    const Vector3 bulb{ base.x + 0.16f, base.y + 0.285f, base.z - 0.12f };
+    Sph(bulb, 0.034f * pulse, 6, 5, C(255, 244, 214));
+    // A lamp with no visible glow is a prop, not a light. The reference frame has
+    // a bright warm hotspot on the desk and the wall behind it, with the rest of
+    // the room falling away; the emissive bulb alone gave none of that at 720p.
+    // The bulb has to READ as the source. At 0.022 m it was three pixels of a
+    // 255-luma sphere that the shade's brim covered, so the highest luma anywhere
+    // in the frame was 129 against the reference's 239. Emissive and bigger.
+    Gfx::EmissiveSphere(bulb, 0.048f, Color{ 255, 250, 232, 255 });
 }
 
 // Simon's desk — the hero object. Returns the lamp position for lighting.
@@ -399,7 +413,17 @@ static void RoomStudy(float t) {
     rlPushMatrix();
     rlTranslatef(0.0f, 0.0f, -1.75f);
     StudyDesk(t, true);
+    // the lamp's pool on the desktop and the wall behind, placed where the lamp
+    // actually is (-0.50,-1.75 after the translate) so the hotspot lands on the
+    // papers, not the middle of the room
+    Gfx::LightPool(Vector3{ -0.45f, 0.765f, -1.85f }, 1.20f, Color{ 255, 202, 146, 210 });
+    Gfx::LightPool(Vector3{ -0.50f, 1.05f, -2.05f }, 1.10f, Color{ 255, 190, 128, 150 });
     rlPopMatrix();
+    // The lamp's glow, in WORLD space. Called inside the desk's translate block it
+    // was drawn at the lamp's local position, i.e. 1.75 m behind the wall, which
+    // is why the bulb had an emissive sphere and no visible halo.
+    Gfx::Glow(Vector3{ -0.34f, 1.03f, -1.81f }, 0.60f, Color{ 255, 206, 148, 200 });
+    Gfx::Glow(Vector3{ -0.34f, 1.03f, -1.81f }, 1.35f, Color{ 255, 176, 104, 80 });
     // The chair is a real CC0 pack chair pushed in under the desk, not the
     // procedural block that used to sit between camera and desktop and read as a
     // dark monitor. +90 because the pack's backrest is on its local -X, so this
@@ -423,11 +447,33 @@ static void RoomStudy(float t) {
                     C(206, 200, 186), 2.4f);
     Box(Vector3{ 1.52f, 0.24f, 0.62f }, 0.42f, 0.48f, 0.54f, C(74, 68, 58));
     Box(Vector3{ 1.52f, 0.50f, 0.62f }, 0.36f, 0.10f, 0.46f, C(52, 50, 48));
+    // The owner's reference frame has a tall dark wardrobe against the right
+    // wall; this room had bare plaster there, which is the one quadrant that
+    // stayed bright while the rest of the room sat in lamp light. It is dressing
+    // the reference shows and the room was missing.
+    Box(Vector3{ 1.62f, 1.02f, -0.62f }, 0.62f, 2.04f, 1.30f, C(52, 44, 38));
+    Box(Vector3{ 1.60f, 1.02f, -0.62f }, 0.02f, 1.92f, 1.18f, C(64, 54, 46));
+    Box(Vector3{ 1.585f, 1.02f, -0.62f }, 0.02f, 0.02f, 1.18f, C(38, 32, 28));   // door split
+    Box(Vector3{ 1.575f, 1.02f, -0.20f }, 0.03f, 0.16f, 0.03f, C(150, 140, 112)); // handle
     // window onto the street. At night it was a black-blue panel two metres from
     // the spawn, so the glass carries a street-lamp reflection instead.
     WindowSide(2.03f, 1.55f, 0.60f, 1.10f, 1.20f, true, +1);
-    Gfx::Glow(Vector3{ 1.86f, 1.52f, 0.60f }, 0.95f, Color{ 92, 96, 120, 150 });
-    Gfx::LightPool(Vector3{ 1.30f, 0.02f, 0.60f }, 1.20f, Color{ 60, 64, 84, 34 });
+    // Dimmer than it was: in the reference frame the right-hand corner is the
+    // darkest part of the room, and this cool spill was lifting it by 12 levels
+    // over the owner's shot.
+    // Warm pool in front of the desk, on the side the player stands: the owner's
+    // reference frame has the near foreground lit while the far-right corner is
+    // black. A single point light cannot do both, so the foreground lift is a
+    // floor pool (the same tool the other rooms use) and the corner stays dark.
+    Gfx::LightPool(Vector3{ -1.15f, 0.02f, 1.50f }, 2.80f, Color{ 255, 190, 132, 255 });
+    Gfx::LightPool(Vector3{ -0.75f, 0.02f, 1.90f }, 1.60f, Color{ 255, 200, 150, 220 });
+    Gfx::LightPool(Vector3{ 0.10f, 0.02f, 0.85f }, 2.00f, Color{ 255, 196, 140, 180 });
+    // The bed and the near floor are what the reference frame shows lit at the
+    // bottom-left; a floor pool alone barely reached them, so the bed carries its
+    // own soft warm bounce.
+    Gfx::Glow(Vector3{ -1.35f, 0.95f, 1.30f }, 1.35f, Color{ 210, 158, 108, 120 });
+    Gfx::Glow(Vector3{ 1.86f, 1.52f, 0.60f }, 0.80f, Color{ 92, 96, 120, 95 });
+    Gfx::LightPool(Vector3{ 1.30f, 0.02f, 0.60f }, 0.90f, Color{ 60, 64, 84, 20 });
     // door
     Doorway(0.0f, 0.95f, 2.05f, 2.28f, C(70, 62, 54));
     // The bedroom is the room the player spends the most steps in, and it was
