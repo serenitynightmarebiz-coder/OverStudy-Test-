@@ -44,7 +44,25 @@ cast is byte-identical to the fixed assets.
 | `cin_rooftop.png` | day 47, tank and mast against the parapet |
 | `cin_classroom.png` | from the back rows toward the board |
 
-Strongest to weakest, judged from the contact sheet: classroom, street, rooftop,
-stairwell, auditorium, study night. Study night is weakest on purpose - it is the
-accepted warm near-dark - but it is also the one still that needs a second
-practical light to hold a cinematic frame; the lamp alone is a small glow.
+Re-shot 2026-11-29 after the lit shader was repaired (an orphan `#endif` had kept
+`FS_LIT` from compiling, so nothing in the game had ever actually been lit). These
+frames are the first ones where surfaces answer the lamps. Reproduce with
+`sh Overstudy/tools/shots.sh` - it captures all six and rebuilds the contact sheet,
+so the set is no longer ad hoc.
+
+Measured on the delivered files (mean luma / 1st percentile / 99th percentile):
+
+| still | mean | p1 | p99 | note |
+|---|---|---|---|---|
+| `cin_auditorium.png` | 37.7 | 0 | 140 | night stage, black house |
+| `cin_study_night.png` | 45.0 | 2 | 98 | warm bias +0.141 - the lamp is the key |
+| `cin_street.png` | 79.5 | 18 | 219 | daylight, warm sodium cast |
+| `cin_stairwell.png` | 78.5 | 15 | 220 | the landing bulb vs daylight |
+| `cin_rooftop.png` | 89.3 | 0 | 239 | neutral (-0.009): daylight, no tint |
+| `cin_classroom.png` | 90.1 | 8 | 242 | brightest interior, still no clip |
+
+Every frame keeps a black floor and a real highlight, which is the rule the
+exposure gate (`Overstudy/tools/test_room_exposure.py`) enforces per scene. The
+study and the rooftop differ by 0.15 in red-minus-blue: the palette rule the art
+bible asks for - one hot accent against neutral day.
+
