@@ -58,6 +58,8 @@ NIGHT = {
     'day40':          (24.0, 75.0),
     'day18_results':  (26.0, 75.0),
     'title':          (12.0, 60.0),   # a menu card: dark by design, not a black box
+    'prologue':       (24.0, 65.0),   # auditorium at night, house in blackout
+    'book':           (12.0, 60.0),   # the ending reveal, same desk as the title
 }
 DAY = {
     'day1_morning':   (45.0, 110.0),
@@ -73,10 +75,18 @@ BANDS = {}
 BANDS.update(NIGHT)
 BANDS.update(DAY)
 
-# The title is exempt from the highlight rule: its only bright pixels are the
-# lamp bulb itself, under 1% of the frame, so p99 measures the desk rather than a
-# missing light. Every other room must show something lit.
-NO_HIGHLIGHT = {'title'}
+# Scenes that are deliberately a black card with text. Declared here, not skipped:
+# the gate walks every scene story.cpp pushes and fails on any that has neither a
+# band nor a CARD declaration, so a new scene cannot appear without a decision
+# being made about it. (The first version of this gate silently covered 22 of the
+# 26 scenes - which is exactly the kind of gap a count is supposed to catch.)
+CARD = {'disclaimer', 'devnote'}
+
+# The title and the book are exempt from the highlight rule: both are the same
+# desk whose only bright pixels are the lamp bulb itself, under 1% of the frame,
+# so p99 measures the desk rather than a missing light. Every other room must
+# show something lit.
+NO_HIGHLIGHT = {'title', 'book'}
 
 FLOOR_P1 = 16.0     # a black floor must survive (daylight rooms reach 12-15)
 HILITE_P99 = 70.0   # something has to be lit
@@ -111,6 +121,23 @@ def main():
     wanted = sys.argv[1:]
     index = scene_index()
     fails = 0
+    for n in [n for n in index if n not in BANDS and n not in CARD]:
+        print('%-16s UNDECLARED - add a band or declare it a card' % n)
+        fails += 1
+    for name in sorted(CARD):
+        if wanted and name not in wanted:
+            continue
+        got = measure(index[name])
+        if not got:
+            print('%-16s capture failed' % name)
+            fails += 1
+            continue
+        mean, p1, p99 = got
+        ok = mean <= 8.0
+        print('%-16s mean %5.1f  p1 %3d  p99 %3d  %s'
+              % (name, mean, p1, p99, 'ok (black card)' if ok else 'OUT not black'))
+        if not ok:
+            fails += 1
     for name, (lo, hi) in sorted(BANDS.items()):
         if wanted and name not in wanted:
             continue

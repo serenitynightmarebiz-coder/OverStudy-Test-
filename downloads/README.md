@@ -50,13 +50,20 @@ frames are the first ones where surfaces answer the lamps. Reproduce with
 `sh Overstudy/tools/shots.sh` - it captures all six and rebuilds the contact sheet,
 so the set is no longer ad hoc.
 
+The street is the one frame that cannot be timed: scene 12 reaches it mid-scene
+and the post-jump story race blows past it in under three frames, so the script
+forces the room (`OV_ROOM=8`) and pins a camera inside the sodium lamp's pool.
+The first version of this set photographed the study there and called it the
+street - caught by looking at the contact sheet, not by the numbers, which is
+why the check is now part of the script's comment rather than tribal memory.
+
 Measured on the delivered files (mean luma / 1st percentile / 99th percentile):
 
 | still | mean | p1 | p99 | note |
 |---|---|---|---|---|
 | `cin_auditorium.png` | 37.7 | 0 | 140 | night stage, black house |
 | `cin_study_night.png` | 45.0 | 2 | 98 | warm bias +0.141 - the lamp is the key |
-| `cin_street.png` | 79.5 | 18 | 219 | daylight, warm sodium cast |
+| `cin_street.png` | 27.2 | 0 | 81 | night, sodium pool ahead, road to a black vanishing point |
 | `cin_stairwell.png` | 78.5 | 15 | 220 | the landing bulb vs daylight |
 | `cin_rooftop.png` | 89.3 | 0 | 239 | neutral (-0.009): daylight, no tint |
 | `cin_classroom.png` | 90.1 | 8 | 242 | brightest interior, still no clip |

@@ -1,13 +1,19 @@
 #!/bin/sh
 # shots.sh - the cinematic still set, captured from the game's own cameras.
 #
-# Six frames, one per location, at 300 frames so the opening Fade and "DAY n"
-# card are behind us, with OV_NOHUD=1 so the stills carry no HUD. OV_COLOR=1 is
-# the graded post path; without it every capture is the ungraded fallback and the
-# two are not comparable (see docs/OVERSTUDY-PROJECT-NOTES.md).
+# Six frames, one per location, with OV_NOHUD=1 so the stills carry no HUD and
+# OV_COLOR=1 for the graded post path (without it every capture is the ungraded
+# fallback and the two are not comparable - see docs/OVERSTUDY-PROJECT-NOTES.md).
 #
-# The study gets an explicit camera because its default is the gameplay view - the
-# hero angle looks down the desk toward the window instead.
+# Frame counts are not decoration. --shot sits on a scene's first Say step until
+# a jump, and after an OV_STEP jump the story races several steps per frame, so
+# a mid-scene location is a timing target, not a wait:
+#   - most scenes: 300 frames lands past the opening Fade + "DAY n" card;
+#   - the street only exists inside day4 (scene 12) for a handful of frames
+#     after step 8 switches the room - OV_STEP=11 with 1 frame lands on it
+#     (proved by [ROOM] frame 1 draw 8 in the OV_DEBUG log).
+#
+# The study gets an explicit camera because its default is the gameplay view.
 #
 # Usage: sh tools/shots.sh [output-dir]
 set -e
@@ -15,25 +21,33 @@ OUT=${1:-/workspace/downloads/cinematic}
 cd "$(dirname "$0")/.."
 mkdir -p "$OUT"
 
-shot() {   # shot <scene> <name> [OV_CAM]
-    if [ -n "$3" ]; then
-        OV_CAM="$3" xvfb-run -a -s '-screen 0 1280x720x24' \
-            env OV_COLOR=1 OV_NOHUD=1 ./build/overstudy --shot "$1" 300 >/dev/null 2>&1
+shot() {   # shot <scene> <frames> <name> [ov_step] [ov_cam] [ov_room]
+    EXTRA=""
+    [ -n "$6" ] && EXTRA="$EXTRA OV_ROOM=$6"
+    [ -n "$4" ] && EXTRA="$EXTRA OV_STEP=$4"
+    if [ -n "$5" ]; then
+        OV_CAM="$5" xvfb-run -a -s '-screen 0 1280x720x24' \
+            env OV_COLOR=1 OV_NOHUD=1 $EXTRA \
+            ./build/overstudy --shot "$1" "$2" >/dev/null 2>&1
     else
         xvfb-run -a -s '-screen 0 1280x720x24' \
-            env OV_COLOR=1 OV_NOHUD=1 ./build/overstudy --shot "$1" 300 >/dev/null 2>&1
+            env OV_COLOR=1 OV_NOHUD=1 $EXTRA \
+            ./build/overstudy --shot "$1" "$2" >/dev/null 2>&1
     fi
-    mv "shot_$1.png" "$OUT/cin_$2.png"
-    echo "  cin_$2.png"
+    mv "shot_$1.png" "$OUT/cin_$3.png"
+    echo "  cin_$3.png"
 }
 
 echo "capturing:"
-shot 3  auditorium
-shot 12 street
-shot 18 stairwell
-shot 20 rooftop
-shot 23 classroom
-shot 25 study_night "1.60,1.35,1.40,-0.40,1.05,-1.60"
+shot 3  300 auditorium
+# The street is deterministic only when forced: scene 12 reaches it mid-scene and
+# the post-jump race blows past it in under three frames, so OV_ROOM pins the room
+# and OV_CAM stands in the sodium lamp's pool looking down the road.
+shot 12 60  street "" "-1.6,1.58,1.5,-1.6,1.15,-13.0" 8
+shot 18 300 stairwell
+shot 20 300 rooftop
+shot 23 300 classroom
+shot 25 300 study_night "" "1.60,1.35,1.40,-0.40,1.05,-1.60"
 
 python3 - "$OUT" <<'PY'
 import os, sys
