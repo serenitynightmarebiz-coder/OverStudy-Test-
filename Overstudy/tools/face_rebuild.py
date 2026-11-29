@@ -134,6 +134,60 @@ def rebuild(path, apply):
         for k, (sx, sy) in enumerate(order):
             put(q * 4 + k, [cx + sx * hw, (y0 if sy < 0 else y1), z[k]])
 
+    # Triangle winding, normalised rather than blindly flipped. As exported the
+    # quads are clockwise seen from the front (+Z is the face side), so the GPU
+    # culls every one: measured culling on -> 0 magenta px, culling off -> 2160.
+    # A blind flip fixes it once and re-breaks it on the next run of this tool, so
+    # the orientation is derived per triangle: if the geometric normal disagrees
+    # with the stored vertex NORMAL, swap two indices. Idempotent by construction.
+    ind = prim.get('indices')
+    nrm_acc = prim['attributes'].get('NORMAL')
+    if ind is not None and nrm_acc is not None:
+        na0 = js['accessors'][nrm_acc]
+        nbv0 = js['bufferViews'][na0['bufferView']]
+        nbase0 = nbv0.get('byteOffset', 0) + na0.get('byteOffset', 0)
+        nstride0 = nbv0.get('byteStride') or 12
+        ia = js['accessors'][ind]
+        ibv = js['bufferViews'][ia['bufferView']]
+        ibase = ibv.get('byteOffset', 0) + ia.get('byteOffset', 0)
+        ifmt = {5121: 'B', 5123: 'H', 5125: 'I'}[ia['componentType']]
+        istep = struct.calcsize(ifmt)
+
+        def idx(t):
+            return struct.unpack_from('<' + ifmt, binary, ibase + t * istep)[0]
+
+        def put_idx(t, v):
+            struct.pack_into('<' + ifmt, binary, ibase + t * istep, v)
+
+        def vert(i):
+            return struct.unpack_from('<3f', binary, base + i * stride)
+
+        def norm(i):
+            return struct.unpack_from('<3f', binary, nbase + i * nstride)
+
+        # The stored normals point -Z, i.e. INTO the head: these plates face +Z
+        # and are lit from the front, so the normal is the second half of the
+        # same orientation bug. Point them at the viewer, then orient the
+        # winding to agree. Both steps are absolute, so re-running is safe.
+        for i in range(n):
+            struct.pack_into('<3f', binary, nbase0 + i * nstride0, 0.0, 0.0, 1.0)
+
+        na = js['accessors'][nrm_acc]
+        nbv = js['bufferViews'][na['bufferView']]
+        nbase = nbv.get('byteOffset', 0) + na.get('byteOffset', 0)
+        nstride = nbv.get('byteStride') or 12
+        for t in range(0, ia['count'] - 2, 3):
+            i0, i1, i2 = idx(t), idx(t + 1), idx(t + 2)
+            a, b, c = vert(i0), vert(i1), vert(i2)
+            u = (b[0] - a[0], b[1] - a[1], b[2] - a[2])
+            v = (c[0] - a[0], c[1] - a[1], c[2] - a[2])
+            g = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2],
+                 u[0] * v[1] - u[1] * v[0])
+            vn = norm(i0)
+            if g[0] * vn[0] + g[1] * vn[1] + g[2] * vn[2] < 0.0:
+                put_idx(t + 1, i2)
+                put_idx(t + 2, i1)
+
     # contrast: the face must differ from the model's own skin
     mats = {m.get('name'): m for m in js['materials']}
     skin = mats.get('c_skin', {}).get('pbrMetallicRoughness', {}).get('baseColorFactor',
@@ -149,26 +203,73 @@ def rebuild(path, apply):
         col = [0.020, 0.016, 0.020, 1.0]   # near-black marks on a light face
     face['baseColorFactor'] = col
 
+    # Push the plate in front of anything that covers it. On the heads the
+    # contact sheet showed as blank, the marks were not missing and not dark -
+    # they were behind the hair mesh. The face is the front-most plane here
+    # (-Z is forward in these exports), so any vertex inside the plate's own
+    # footprint that sits nearer the camera is an occluder, and the plate moves
+    # just in front of the closest one.
+    fx0 = min(p[0] for p in pts) - 0.01
+    fx1 = max(p[0] for p in pts) + 0.01
+    fy0 = min(p[1] for p in pts) - 0.01
+    fy1 = max(p[1] for p in pts) + 0.01
+    plate_z = min(v[2] for v in pts)
+    front = plate_z      # front is +Z: the largest depth is the nearest to camera
+    names = [m.get('name') for m in js['materials']]
+    for mesh in js['meshes']:
+        for pr in mesh['primitives']:
+            if pr.get('material') == fi:
+                continue
+            aidx = pr['attributes'].get('POSITION')
+            if aidx is None:
+                continue
+            a2 = js['accessors'][aidx]
+            b2 = js['bufferViews'][a2['bufferView']]
+            off2 = b2.get('byteOffset', 0) + a2.get('byteOffset', 0)
+            st2 = b2.get('byteStride') or 12
+            for k in range(a2['count']):
+                x, y, z = struct.unpack_from('<3f', binary, off2 + k * st2)
+                if fx0 <= x <= fx1 and fy0 <= y <= fy1 and z > front:
+                    front = z
+    # Put all five marks on ONE plane, just in front of the head surface. The
+    # plates were not coplanar to begin with: add_faces() left one eye on the
+    # BACK of the head on some models (person_teacher_f: quad 0 at z=+0.046 while
+    # the rest sat at -0.11..-0.16, so half a face was always missing and every
+    # review said "one eye visible"). Shifting the plate as a group preserved
+    # that error; setting the depth absolutely removes it and de-occludes the
+    # hair at the same time.
+    face_z = front + 0.003
+    moved = face_z - plate_z
+    for i in range(n):
+        x, y, _z = get(i)
+        put(i, [x, y, face_z])
+
     new = [get(i) for i in range(n)]
     acc['min'] = [min(p[0] for p in new), min(p[1] for p in new), min(p[2] for p in new)]
     acc['max'] = [max(p[0] for p in new), max(p[1] for p in new), max(p[2] for p in new)]
     if apply:
         write_glb(path, js, binary)
-    return 'ok'
+    return 'ok' if moved == 0.0 else 'moved %.3f' % moved
 
 
 def main():
     apply = '--apply' in sys.argv
     ok = bad = 0
+    moved = []
     for f in sorted(glob.glob(os.path.join(MODELS, 'person_*.glb'))):
         r = rebuild(f, apply)
         if r == 'ok':
             ok += 1
+        elif r.startswith('moved'):
+            ok += 1
+            moved.append((os.path.basename(f), r))
         else:
             bad += 1
             print('  %-28s %s' % (os.path.basename(f), r))
-    print('%s: %d model(s) rebuilt, %d skipped'
-          % ('applied' if apply else 'dry run', ok, bad))
+    for nm, r in moved:
+        print('  pushed forward: %-28s %s' % (nm, r.split()[1]))
+    print('%s: %d model(s) rebuilt (%d de-occluded), %d skipped'
+          % ('applied' if apply else 'dry run', ok, len(moved), bad))
 
 
 if __name__ == '__main__':

@@ -200,6 +200,7 @@ namespace Sys {
     // drawn from sounds and models that already ship, so escalation costs
     // nothing and can be retuned in one table below.
     float HalluLevel(const std::string& sceneId);
+    float VignetteProg(const std::string& sceneId, bool part2);
     void HalluReset();
     void HalluUpdate(float dt);
     void HalluDraw(float t);

@@ -86,7 +86,6 @@ def prop_aabb(p):
 
 def audit_room(name, body, spawn, focus, verbose):
     w, d, props, people, doors = rq.parse(body)
-    sx, sz = spawn.get(name.replace('Room', 'ROOM_').upper(), (0.0, 0.0)) if False else (0.0, 0.0)
     key = name.replace('Room', 'ROOM_').upper()
     sx, sz = spawn.get(key, (0.0, 0.0))
     fx, fz = focus.get(key, (sx, sz - 2.0))

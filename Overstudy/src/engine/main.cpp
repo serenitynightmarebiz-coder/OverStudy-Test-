@@ -143,7 +143,13 @@ void StartScene(int idx) {
     Aud::SetVolume(SND_THEME, 1.0f);
 
     const Scene& s = G.scenes[idx];
-    if (idx >= 17) G.part2 = true;
+    // Part 2 is a story section, not a scene index. These are appended out of
+    // story order (day1_night is idx 25, day5to11 is 22), so `idx >= 17` put the
+    // Part 2 black-and-white filter on Day 1's timetable evening and on the
+    // Day 5-11 loop. Named here, and it is the same list --validate counts
+    // overrides with.
+    G.part2 = (s.id == "part2" || s.id == "part2b" || s.id == "confession" ||
+               s.id == "day40" || s.id == "day47");
     if (s.id == "book") G.completed = true;
     // The final cut stays black until the book reveal; menus start clear.
     G.fade = s.id == "book" ? 1.0f : 0.0f;
@@ -1178,19 +1184,11 @@ static void Frame() {
         // vision. The study minigame drives its own tighter curve, so this only
         // runs outside it, and panic (the faint tilt, blank-outs) pushes it in.
         if (!G.inStudy) {
-            float prog = 0.0f;   // 0 = day 1, 1 = the rooftop
             const std::string id = (G.sceneIdx >= 0 && G.sceneIdx < (int)G.scenes.size())
                                  ? G.scenes[G.sceneIdx].id : std::string();
             // The author's instruction is literal: the vignette is BORN at the
-            // Day 12 exam and grows from there. It must therefore be flat before
-            // Day 12 - an earlier build gave day2/day3/day4 a prog of 0.34, which
-            // both fired the effect before it exists and ran backwards against
-            // the exam's 0.30. Everything up to day5to11 stays at zero.
-            if (id == "day12") prog = 0.30f;
-            else if (id == "day16" || id == "day18_tuition" || id == "day18_results") prog = 0.42f;
-            else if (id == "confession" || id == "day40" || id == "part2b") prog = 0.70f;
-            else if (id == "day47") prog = 1.00f;
-            else if (G.part2) prog = 0.60f;
+            // Day 12 exam and grows from there, and it must be flat before that.
+            const float prog = Sys::VignetteProg(id, G.part2);
             // Colour drains before it goes: the same per-scene intensity that
             // drives the whispers also desaturates the frame, a touch at Day 1's
             // boredom beat and steadily more until Part 2 removes colour
@@ -1220,6 +1218,16 @@ static void Frame() {
                      ? G.scenes[G.sceneIdx].steps[G.stepIdx].text.c_str() : "");
     // QA readout for the escalation: focus, the swim in his head and the tilt it
     // produces. Only with OV_DEBUG, so a normal run prints nothing extra.
+    // The effect values themselves, once a second, for exactly the same reason
+    // the room is logged: a vignette can be judged from a still only if the
+    // still is not full of a bright board, and the B&W filter is disabled while
+    // OV_COLOR=1 is set - so a capture cannot settle it. This prints what the
+    // shader is actually being handed.
+    if (getenv("OV_DEBUG") && (g_frame % 60) == 0)
+        Log::Event("FX", "frame %d vignette=%.3f bw=%.3f desat=%.3f tilt=%.3f part2=%d hallu=%.2f",
+                   g_frame, G.vignette, G.bw, G.desat, G.tilt, G.part2 ? 1 : 0, Sys::HalluLevel(
+                       (G.sceneIdx >= 0 && G.sceneIdx < (int)G.scenes.size())
+                           ? G.scenes[G.sceneIdx].id : std::string()));
     // which room the frame being captured is really showing, every second
     if (getenv("OV_DEBUG") && (g_frame % 60) == 0)
         Log::Event("ROOM", "frame %d now %d", g_frame, (int)g_drawnRoom);
@@ -1333,7 +1341,12 @@ static void RunGame(bool recMode, float recSecs) {
     Log::Event("BOOT", "OVERSTUDY starting");
     BuildStory(G.scenes);
     ResetRun();
-    LoadGame();
+    // A capture is a fresh deterministic run of one scene. Loading the save here
+    // made every --shot inherit whatever part of the story the save had reached:
+    // a save from Part 2 set G.part2, which sets the black-and-white filter and
+    // the tunnel vignette, so early scenes were measured - and reviewed - through
+    // an effect they never see in play.
+    if (!g_shot) LoadGame();
     Aud::Master(Game::VolMul(G.volStep));
     StartScene(g_shot ? g_shotScene : 0);
 

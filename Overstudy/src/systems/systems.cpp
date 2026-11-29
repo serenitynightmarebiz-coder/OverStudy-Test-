@@ -224,6 +224,20 @@ void SpawnSighting(bool inView = false, Vector3 at = Vector3{ 0, 0, 0 }) {
 
 float Sys::HalluLevel(const std::string& sceneId) { return CfgFor(sceneId).level; }
 
+// How far into the story we are, for effects the author ties to a date: the
+// vignette is BORN at the Day 12 exam and grows to tunnel vision by the rooftop.
+// This lived as an if-chain inside the draw pass, so the study minigame could
+// not see it and drove its own floor from night 1 - night 1 ended up more
+// closed-in (0.439) than the exam that is supposed to give birth to the effect
+// (0.300). One function, two callers, one curve.
+float Sys::VignetteProg(const std::string& sceneId, bool part2) {
+    if (sceneId == "day12") return 0.30f;
+    if (sceneId == "day16" || sceneId == "day18_tuition" || sceneId == "day18_results") return 0.42f;
+    if (sceneId == "confession" || sceneId == "day40" || sceneId == "part2b") return 0.70f;
+    if (sceneId == "day47") return 1.00f;
+    return part2 ? 0.60f : 0.0f;                 // flat before Day 12
+}
+
 void Sys::HalluReset() {
     g_cfg = CfgFor(G.sceneIdx >= 0 && G.sceneIdx < (int)G.scenes.size()
                        ? G.scenes[G.sceneIdx].id : std::string());

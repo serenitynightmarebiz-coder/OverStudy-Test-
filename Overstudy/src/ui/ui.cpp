@@ -409,8 +409,15 @@ void UpdateStudy(float dt) {
     }
     if (g_blankT > 0) g_blankT -= dt;
 
-    // vignette tightens with panic
-    float vig = 0.24f + (1.0f - G.focus / 100.0f) * 0.45f + G.study.night * 0.03f;
+    // vignette tightens with panic - and only once the effect exists. The floor
+    // here used to be 0.24 from night 1, which made the first study night read
+    // darker at the edges than the Day 12 exam where the author gives birth to
+    // it (0.439 against 0.300, measured). It now scales in on the story curve.
+    const std::string sid = (G.sceneIdx >= 0 && G.sceneIdx < (int)G.scenes.size())
+                          ? G.scenes[G.sceneIdx].id : std::string();
+    const float prog = Sys::VignetteProg(sid, G.part2);
+    float vig = 0.10f + prog * (0.14f + (1.0f - G.focus / 100.0f) * 0.45f
+                                + G.study.night * 0.03f);
     G.vignette += (vig - G.vignette) * std::min(1.0f, dt * 1.2f);
 
     // the clock tick grows louder as focus dies

@@ -112,7 +112,14 @@ int main(int argc, char **argv) {
         if (scy) { c.x = 0; c.z = 0; c.y = (float)atof(scy); }
         // SHEET_HEAD crops to the head at a fixed radius measured from each
         // model's own top, so a child's face is framed like an adult's.
-        if (getenv("SHEET_HEAD")) { c.x = 0; c.z = 0; c.y = bb.max.y - 0.085f; dist = 0.42f; }
+        // 0.42 framed eye-line to nose: on a 0.24 m head the chin sits at
+        // max.y - 0.24, outside that view's 0.128 m half-height, so every face
+        // sheet was missing the mouth. SHEET_HEAD_D widens it.
+        if (getenv("SHEET_HEAD")) {
+            c.x = 0; c.z = 0; c.y = bb.max.y - 0.105f;
+            const char* hd = getenv("SHEET_HEAD_D");
+            dist = hd ? (float)atof(hd) : 0.42f;
+        }
         Camera3D cam = { 0 };
         cam.position = (Vector3){ c.x + dist * 0.62f, c.y + dist * 0.52f, c.z + dist * 0.70f };
         if (sfront)   // front-on, eye level: for faces and silhouette symmetry
