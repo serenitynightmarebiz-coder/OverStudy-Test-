@@ -60,3 +60,8 @@ Overstudy/build/
 
 # upstream skill pack: reproducible via git clone, do not vendor
 .agents/game-studios/
+
+# Installable builds live here for the owner to grab and play. The binaries are
+# big and reproducible from CI, so only the README is tracked.
+downloads/*
+!downloads/README.md
