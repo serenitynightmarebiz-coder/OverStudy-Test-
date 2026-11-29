@@ -29,3 +29,22 @@ Android log, if anything goes wrong:
 `--validate` 24/24 verbatim, 26/26 reachable, 0 dead ends · `roomcheck.py` 0 layout
 problems · `test_face_normals.py` 70/70 · `test_faces.py` 70/70 · the APK's packed
 cast is byte-identical to the fixed assets.
+
+## cinematic stills
+
+`downloads/cinematic/` holds six 1280x720 stills taken with explicit cameras
+(`OV_CAM="x,y,z,tx,ty,tz"`), not the default spawn framing, plus a contact sheet:
+
+| still | shot |
+|---|---|
+| `cin_auditorium.png` | prologue, from the house looking up at the stage |
+| `cin_study_night.png` | night desk, lamp as the key light |
+| `cin_street.png` | one-point perspective down the night street |
+| `cin_stairwell.png` | the confession, looking up the flight |
+| `cin_rooftop.png` | day 47, tank and mast against the parapet |
+| `cin_classroom.png` | from the back rows toward the board |
+
+Strongest to weakest, judged from the contact sheet: classroom, street, rooftop,
+stairwell, auditorium, study night. Study night is weakest on purpose - it is the
+accepted warm near-dark - but it is also the one still that needs a second
+practical light to hold a cinematic frame; the lamp alone is a small glow.
