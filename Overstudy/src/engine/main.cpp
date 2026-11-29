@@ -471,8 +471,10 @@ static void RoomLight(RoomId r, float t) {
         // read, the hall sits dimmer so the fluoro panels stay the brightest
         // thing in it.
         case ROOM_CLASSROOM:
-            Gfx::SetLight(Vector3{ 0.0f, 2.85f, -0.6f }, Color{226, 234, 238, 255}, 13.0f,
-                          A(Color{56, 58, 60, 255}), Color{14, 15, 16, 255}, 0.018f);
+            // Daylight, but not clipped: at 226/234/238 with a pre-gain ambient the
+            // room hit 255 across 1% of the frame even after the gain was applied.
+            Gfx::SetLight(Vector3{ 0.0f, 2.85f, -0.6f }, Color{204, 212, 216, 255}, 12.0f,
+                          A(Color{42, 44, 46, 255}), Color{14, 15, 16, 255}, 0.018f);
             break;
         case ROOM_EXAM:
             Gfx::SetLight(Vector3{ 0.0f, 2.85f, -0.6f }, Color{226, 234, 238, 255}, 10.5f,
@@ -505,16 +507,23 @@ static void RoomLight(RoomId r, float t) {
         case ROOM_HALL:
             // the bulkhead beside the flight is the key: the landing bulb alone
             // silhouetted the friend the scene is about
+            // Ambient 116 predates kAmbGain: with the gain applied it is 1.27 of
+            // white, so the landing clipped (p99 255, mean 120). 52 lands the
+            // stairwell at a readable daylight value with the bulb still the
+            // brightest thing in it.
             Gfx::SetLight(Vector3{ -0.55f, 2.30f, 0.55f }, Color{255, 236, 202, 255}, 9.5f,
-                          A(Color{116, 110, 106, 255}), Color{12, 12, 14, 255}, 0.024f);
+                          A(Color{52, 49, 47, 255}), Color{12, 12, 14, 255}, 0.024f);
             break;
         case ROOM_KITCHEN:
             Gfx::SetLight(Vector3{ 0.0f, 2.20f, -0.8f }, Color{200, 210, 230, 255}, 5.0f,
                           A(Color{14, 14, 18, 255}), Color{5, 5, 7, 255}, 0.050f);
             break;
         case ROOM_TITLEDESK:
-            Gfx::SetLight(Vector3{ -0.69f, 1.05f, -0.42f }, Color{255, 222, 168, 255}, 3.4f,
-                          A(Color{10, 9, 9, 255}), Color{3, 3, 4, 255}, 0.050f);
+            // The title desk is the first frame anybody sees and it measured mean
+            // 9 with a p99 of 40: a black rectangle with a lamp dot. The book has
+            // to read as a book.
+            Gfx::SetLight(Vector3{ -0.69f, 1.05f, -0.42f }, Color{255, 222, 168, 255}, 4.4f,
+                          A(Color{58, 52, 47, 255}), Color{4, 4, 5, 255}, 0.045f);
             break;
         default:
             Gfx::SetLight(Vector3{ 0, 3, 0 }, Color{120, 120, 130, 255}, 20.0f,
