@@ -31,17 +31,25 @@ DEFAULT = os.path.join(ROOT, 'recordings', 'playthrough.log')
 MIN_SCENES = 14
 STALL_SECONDS = 900.0        # 15 real minutes between events = stuck
 END_SCENE = 'book'
+# The full story at a human's reading pace must land near one hour. The estimate
+# is wall span x OV_SPEED (the game clock accumulates scaled time, so a 4x run's
+# span quadruples back to the 1x experience). Band is generous: pacing may drift
+# +-25% without a tuning pass being a failure.
+EST_MIN, EST_MAX = 50.0, 75.0
 
 
 def parse(path):
     scenes = []          # (index, id) in start order
     events = []          # (timestamp, kind, detail)
-    ts_re = re.compile(r'^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}) \[(SCENE|STEP)\] (.*)$')
+    # The game log stamps events with time-of-day only (log.cpp writes
+    # HH:MM:SS.mmm), no date - the first parser expected a date prefix and
+    # matched zero lines in an 81k-line log full of events.
+    ts_re = re.compile(r'^(\d{2}:\d{2}:\d{2}\.\d{3}) \[(SCENE|STEP)\] (.*)$')
     for line in open(path, errors='replace'):
         m = ts_re.match(line)
         if not m:
             continue
-        ts = datetime.strptime(m.group(1), '%Y-%m-%d %H:%M:%S.%f')
+        ts = datetime.strptime(m.group(1), '%H:%M:%S.%f')
         kind, detail = m.group(2), m.group(3)
         events.append((ts, kind, detail))
         if kind == 'SCENE' and detail.startswith('start '):
@@ -53,6 +61,7 @@ def parse(path):
 
 def main():
     path = sys.argv[1] if len(sys.argv) > 1 else DEFAULT
+    speed = float(sys.argv[2]) if len(sys.argv) > 2 else 1.0
     if not os.path.exists(path):
         print('no playthrough log at %s' % path)
         print('produce one with: xvfb-run -a env OV_COLOR=1 OV_DEBUG=1 OV_SPEED=4 '
@@ -84,7 +93,12 @@ def main():
             fails.append('the run stalled: %.0f s between events (limit %.0f)'
                          % (biggest, STALL_SECONDS))
         span = (events[-1][0] - events[0][0]).total_seconds()
-        print('run span: %.1f min' % (span / 60.0))
+        est = span * speed / 60.0
+        print('run span: %.1f min at %gx -> estimated 1x playthrough: %.1f min'
+              % (span / 60.0, speed, est))
+        if not EST_MIN <= est <= EST_MAX:
+            fails.append('estimated 1x playthrough is %.1f min (band %.0f-%.0f)'
+                         % (est, EST_MIN, EST_MAX))
 
     if fails:
         print('\nFAIL:')

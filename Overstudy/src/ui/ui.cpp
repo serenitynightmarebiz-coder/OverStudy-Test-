@@ -490,12 +490,22 @@ void UpdateStudy(float dt) {
         if (IsKeyPressed(KEY_THREE)) { G.studyCursor = 2; confirm = true; }
         if (IsKeyPressed(KEY_FOUR)) { G.studyCursor = 3; confirm = true; }
 
-        // autoplay writes a line every ~1.2 s; a wrong answer still costs focus
-        // and still advances, which is exactly what a bad run should exercise
-        if (g_auto) {
+        // autoplay reads like a person: the question and its four options get a
+        // reading window on the same terms the Say steps give prose. The old
+        // fixed 0.45 s answered ~25x faster than a human reads, which made every
+        // playthrough-length estimate from an autoplay run a lie - and the
+        // estimate is what the playthrough gate asserts on. The window advances
+        // by dt (game time), so the estimate is independent of OV_SPEED.
+        if (g_auto && g_qi < (int)g_qs.size()) {
             static float autoT = 0.0f;
-            autoT += 1.0f / 60.0f;
-            if (autoT > 0.45f) { autoT = 0.0f; confirm = true; }
+            const StudyQuestion& q = g_qs[g_qi];
+            float chars = (float)q.q.size();
+            for (int a = 0; a < 4; a++) chars += (float)q.a[a].size();
+            autoT += dt;
+            if (autoT > std::clamp(5.0f + 0.05f * chars, 8.0f, 22.0f)) {
+                autoT = 0.0f;
+                confirm = true;
+            }
         }
         if (confirm) AnswerQuestion(G.studyCursor);
     }
