@@ -73,3 +73,16 @@ exposure gate (`Overstudy/tools/test_room_exposure.py`) enforces per scene. The
 study and the rooftop differ by 0.15 in red-minus-blue: the palette rule the art
 bible asks for - one hot accent against neutral day.
 
+## package provenance
+
+Refreshed 2026-11-30 from the CI run of `2bb87db` and later - the first packages
+whose lighting actually works (FS_LIT compiles; see
+docs/OVERSTUDY-PROJECT-NOTES.md).
+
+The APK is 5.20 MB, down from 9.19: `tools/test_ship_set.py` found 83 models no
+code path can load (54 unused cast variants, 29 unused library props) and the
+whitelist now excludes them. The files stay in the repo for story expansion.
+The same audit found two figures that had never rendered - the hallucination
+crowd cycled a filename that was never generated, and the office scenes asked
+for a teacher variant that does not exist. Both fixed; the gate runs in CI on
+every push.
