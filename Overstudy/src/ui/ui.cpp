@@ -502,7 +502,15 @@ void UpdateStudy(float dt) {
             float chars = (float)q.q.size();
             for (int a = 0; a < 4; a++) chars += (float)q.a[a].size();
             autoT += dt;
-            if (autoT > std::clamp(5.0f + 0.05f * chars, 8.0f, 22.0f)) {
+            // Nights 1-3 keep the text on the page: a human reads the question
+            // and its four options and works the answer out. From night 4 the
+            // words leave the page while he is still reading (the DrawStudy
+            // fade), so a human answers sooner, from what he got - the pressure
+            // is the mechanic, and the window models it.
+            const float window = G.study.night >= 4
+                ? std::clamp(8.0f + 0.05f * chars, 10.0f, 16.0f)
+                : std::clamp(8.0f + 0.07f * chars, 12.0f, 22.0f);
+            if (autoT > window) {
                 autoT = 0.0f;
                 confirm = true;
             }
