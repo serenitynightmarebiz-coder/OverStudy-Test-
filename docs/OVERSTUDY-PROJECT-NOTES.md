@@ -155,3 +155,36 @@ life of the project because `person_teacher_2.glb` was never generated and the
 loader fails silent - a static gate fails on that class of bug in two seconds,
 on the push that introduces it. The exposure gate (`test_room_exposure.py`)
 stays local-only: 22 captures at 300 frames is too slow for per-push CI.
+
+## dsh + free-model lane (2026-11-30)
+
+DeepSeek Harness (`dsh`, npm `@deepseek-ai/dsh@0.2.2-rc.5`) is installed globally
+with the `dsh-our-free-model` v2.9.2 plugin mounted into BOTH profiles - the
+plugin ships only in `web` by default, and `headless` would never see it. The
+headless profile's default model is patched in
+`/root/.dsh/profiles/headless/cordis.patch.yml`:
+
+```yaml
+- id: agent-default-model        # target the instance id, NOT the package name
+  config:
+    provider: our-free-model
+    model: nemotron-3.5-super-vl-free
+```
+
+Notes that cost time to learn:
+
+- dsh shells out to `pnpm` for plugin management; it must be on PATH.
+- The web server binds 127.0.0.1:3080 with a token that ROTATES on every boot -
+  read the fresh URL from `/root/.dsh/web.log`, never reuse an old one.
+- The server runs under `/root/.dsh/web-supervisor.sh` (restart loop, detached),
+  so ending an agent turn does not kill it.
+- `dsh headless` sits on the first Say of a scene forever without a jump - same
+  shape as this game's own `--shot` mode, one tool later.
+- The free lane is quota-gated per network egress by OpenCode's gateway. This
+  box's egress was already drained (429 past the local cooldown, kimi/glm
+  refused outright), so `nemotron-3.5-super-vl-free` is the only served model.
+  EAC (GitHub OAuth, done from the web UI's plugin settings) is the account
+  lane that does not depend on that shared quota.
+- When delegating coding tasks to it: `dsh headless --add-dir /workspace
+  "$(cat brief.md)"` - and review what it returns against the gates, the same
+  as any subagent's work.
