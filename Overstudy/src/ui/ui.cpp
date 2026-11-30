@@ -341,7 +341,13 @@ void UpdateStudy(float dt) {
     // so time-based drain (and the light-off penalty) never applied at all.
     // Having people on your side makes the hours pass lighter: up to 25%
     // less focus drain at friends = 100.
-    float drain = (0.9f + G.study.night * 0.55f) * (1.0f - 0.25f * G.friends / 100.0f);
+    // The drain was tuned when a night was 6-9 questions (~60-90 s); the Scene
+    // 6.0 grind nights run 16-18 questions (~150-200 s), and at the old rate
+    // focus died in the first quarter - every long night became a blank-out
+    // storm that skipped half its questions in seconds. The arc the spec wants
+    // is focus dying ACROSS the night, so the base rate scales for the longer
+    // sittings and the arc lands where it always read: breaking near the end.
+    float drain = (0.25f + G.study.night * 0.06f) * (1.0f - 0.25f * G.friends / 100.0f);
     if (!G.lightOn) drain *= 1.6f;
     static float drainAcc = 0.0f;
     drainAcc += drain * dt;
