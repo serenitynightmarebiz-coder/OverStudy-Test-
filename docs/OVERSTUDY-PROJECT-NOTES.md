@@ -134,3 +134,24 @@ object HEAD`). Room was freed by recovering, not by deleting:
 Net: `.git` 225 MB → 54.7 MB with `git fsck` clean. Real space savings that day
 came from bun's package cache (946 MB, re-downloadable) and the watch-skill's
 video cache (467 MB), taking the disk from 2.2 GB to 3.6 GB free.
+
+## Known lighting divergence (2026-11-30, accepted)
+
+The CPU path (`Shade()`) and the GPU path (`FS_LIT`) agree on ambient (both
+multiply by `kAmbGain` 2.8) and on the contrast curve, but their lamp terms
+differ: the CPU attenuates at `att * 1.25`, the shader at `wrap * att * 2.1`
+with hemispheric ambient shaping the shader adds and the CPU does not. A
+procedural box and a GLB prop at the same spot are therefore lit by slightly
+different maths. Every capture review so far has read the rooms as cohesive, so
+this is recorded as a known imprecision, not churned: unifying the two terms is
+a tuning pass that should be driven by a capture where the two paths stand side
+by side under the same light, not by the formulas.
+
+## CI now runs the asset gates (2026-11-30)
+
+`desktop.yml` runs `test_face_normals.py` and `test_ship_set.py` on every push.
+The second is the one that matters: the office scenes drew no teacher for the
+life of the project because `person_teacher_2.glb` was never generated and the
+loader fails silent - a static gate fails on that class of bug in two seconds,
+on the push that introduces it. The exposure gate (`test_room_exposure.py`)
+stays local-only: 22 captures at 300 frames is too slow for per-push CI.

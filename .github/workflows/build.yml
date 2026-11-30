@@ -69,6 +69,17 @@ jobs:
         working-directory: Overstudy
         run: python3 tools/roomcheck.py
 
+      # Both fast and headless. test_ship_set is the one that would have caught
+      # the office scenes drawing no teacher for their whole life: a Cast() role
+      # whose variant file was never generated fails here instead of silently
+      # not rendering on a phone.
+      - name: Asset gates (Linux)
+        if: runner.os == 'Linux'
+        working-directory: Overstudy
+        run: |
+          python3 tools/test_face_normals.py
+          python3 tools/test_ship_set.py
+
       - name: Render a frame (Linux)
         if: runner.os == 'Linux'
         working-directory: Overstudy
