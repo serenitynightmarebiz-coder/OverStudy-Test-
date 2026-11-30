@@ -1,6 +1,6 @@
 # downloads
 
-Installable builds of OVERSTUDY, taken from the CI run of `8d9d7fc` (the commit
+Installable builds of OVERSTUDY, taken from the CI run 46257922834/46257922890 of `76c6362` (the commit
 with the fixed faces and effects), so they contain everything shipped today.
 
 | file | platform | how to run |
