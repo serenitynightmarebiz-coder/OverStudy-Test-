@@ -514,8 +514,8 @@ void UpdateStudy(float dt) {
             // fade), so a human answers sooner, from what he got - the pressure
             // is the mechanic, and the window models it.
             const float window = G.study.night >= 4
-                ? std::clamp(8.0f + 0.05f * chars, 10.0f, 16.0f)
-                : std::clamp(8.0f + 0.07f * chars, 12.0f, 22.0f);
+                ? std::clamp(9.0f + 0.06f * chars, 11.0f, 18.0f)
+                : std::clamp(9.0f + 0.08f * chars, 13.0f, 24.0f);
             if (autoT > window) {
                 autoT = 0.0f;
                 confirm = true;
