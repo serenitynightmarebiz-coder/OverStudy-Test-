@@ -80,7 +80,8 @@ def gameAssetsDir = layout.buildDirectory.dir('generated/gameAssets')
 tasks.register('syncGameAssets', Copy) {
     description 'Copies only the runtime assets the game loads into the APK.'
     from('../../assets/fonts') { include '*.ttf' }
-    from('../../assets/models') { include '*.glb' } {
+    from('../../assets/models') {
+        include '*.glb'
         // Excluded by tools/test_ship_set.py: these names appear nowhere in the
         // source in any form (no Cast role, no literal, no picker index), so no
         // code path can ever load them. 54 cast variants + 29 library props were
