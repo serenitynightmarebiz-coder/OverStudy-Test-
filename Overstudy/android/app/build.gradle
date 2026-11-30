@@ -83,14 +83,9 @@ tasks.register('syncGameAssets', Copy) {
     from('../../assets/models') {
         include '*.glb'
         // Excluded by tools/test_ship_set.py: these names appear nowhere in the
-        // source in any form (no Cast role, no literal, no picker index), so no
-        // code path can ever load them. 54 cast variants + 29 library props were
-        // 3.56 MB of the 9.19 MB APK - a third of every player's download. The
-        // files stay in assets/ for story expansion; they just do not ship.
-        // If the gate fails after a new Cast() role is added, remove that line.
-        exclude 'bush03.glb'
-        exclude 'bush05.glb'
-        exclude 'bush07.glb'
+        // source in any form, so no code path can ever load them. The files stay
+        // in assets/ for story expansion; they just do not ship. If the gate
+        // fails after a new Cast() role is added, remove that line.
         exclude 'person_athlete.glb'
         exclude 'person_aunt.glb'
         exclude 'person_barber.glb'
@@ -145,6 +140,18 @@ tasks.register('syncGameAssets', Copy) {
         exclude 'person_uncle.glb'
         exclude 'person_vendor_f.glb'
         exclude 'person_watchman.glb'
+    }
+    from('../../assets/rooms')   { include '*.glb' }
+    // Scenery() draws cars, trees, chairs, tables, derelict furniture and street
+    // props straight out of assets/library. It was missing from this whitelist, so
+    // every Scenery() draw would have been empty on Android while the desktop
+    // build looked complete.
+    from('../../assets/library') {
+        include '*.glb'
+        // Same rule, library props (see the models block above).
+        exclude 'bush03.glb'
+        exclude 'bush05.glb'
+        exclude 'bush07.glb'
         exclude 'shoe_rack.glb'
         exclude 'shop_shutter.glb'
         exclude 'sink_unit.glb'
@@ -172,12 +179,6 @@ tasks.register('syncGameAssets', Copy) {
         exclude 'whiteboard.glb'
         exclude 'zebra_crossing.glb'
     }
-    from('../../assets/rooms')   { include '*.glb' }
-    // Scenery() draws cars, trees, chairs, tables, derelict furniture and street
-    // props straight out of assets/library. It was missing from this whitelist, so
-    // every Scenery() draw would have been empty on Android while the desktop
-    // build looked complete.
-    from('../../assets/library') { include '*.glb' }
     into gameAssetsDir
 }
 

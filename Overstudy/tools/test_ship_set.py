@@ -68,19 +68,32 @@ def reachable_models():
 
 
 def shipped_models():
-    """What syncGameAssets copies, honouring include/exclude globs."""
+    """What syncGameAssets copies, honouring include/exclude globs.
+
+    Excludes are parsed PER from() block, because that is how Gradle applies
+    them: an exclude written inside the models block does nothing to the library
+    block. The first version of this gate applied them globally, stayed green,
+    and the APK kept shipping 29 dead library props - found by unzipping the
+    artifact, not by the gate. The gate now models the build file's real
+    behaviour.
+    """
     g = open(GRADLE).read()
     block = g[g.index('syncGameAssets'):]
     block = block[:block.index('afterEvaluate')]
-    inc, exc = set(), set()
-    for m in re.findall(r"include\s+'([^']+)'", block):
-        inc.add(m)
-    for m in re.findall(r"exclude\s+'([^']+)'", block):
-        # entries are written as 'name.glb'; match on the stem so the same list
-        # reads naturally next to the include globs
-        exc.add(m[:-4] if m.endswith('.glb') else m)
     out = set()
-    for dirname in ('models', 'rooms', 'library'):
+    # each from('dir') { ... } owns its own include/exclude lists. Blocks come in
+    # two shapes - one-line (from('..') { include '*.glb' }) and multi-line - and
+    # the first version of this parser only matched the multi-line one, silently
+    # counting nothing from any one-line block. Braces do not nest inside these
+    # blocks, so [^}] matches both.
+    for m in re.finditer(r"from\('([^']+)'\)\s*\{([^}]*)\}", block, re.S):
+        dirname = m.group(1).split('/')[-1]
+        body = m.group(2)
+        inc = re.findall(r"include\s+'([^']+)'", body)
+        exc = [e[:-4] if e.endswith('.glb') else e
+               for e in re.findall(r"exclude\s+'([^']+)'", body)]
+        if not inc:
+            continue
         for f in glob.glob(os.path.join(ROOT, 'assets', dirname, '*.glb')):
             name = os.path.basename(f)[:-4]
             if any(glob.fnmatch.fnmatch(name, e) for e in exc):
