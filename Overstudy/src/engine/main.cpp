@@ -1058,7 +1058,10 @@ static int ValidateStory() {
         // belong to the Part 2 count (the spec's rule is one override in Part 1).
         bool part2 = (G.scenes[i].id == "part2" || G.scenes[i].id == "part2b" ||
                       G.scenes[i].id == "confession" || G.scenes[i].id == "day40" ||
-                      G.scenes[i].id == "day47");
+                      G.scenes[i].id == "day47" ||
+                      // Scene 6.0 grind nights (days 19-23): after the END OF
+                      // PART 1 card, black-and-white era - Part 2 by every rule.
+                      G.scenes[i].id == "day19" || G.scenes[i].id == "day22");
         for (auto& st : G.scenes[i].steps)
             if (st.kind == ST_CHOICE && st.flag) { if (part2) p2++; else p1++; }
     }

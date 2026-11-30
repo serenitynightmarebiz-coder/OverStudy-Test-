@@ -217,7 +217,7 @@ void BuildStory(std::vector<Scene>& out) {
     sc.steps.push_back(Say("The crying has a timetable too. It knows when it is allowed."));
     sc.steps.push_back(Wait(3.2f));
     sc.steps.push_back(Fade(1.0f, 2.6f));
-    sc.steps.push_back(Step{ ST_END, "", "", "", 25, 0, 0 });   // -> day1_night
+    sc.steps.push_back(Step{ ST_END, "", "", "", 27, 0, 0 });   // -> day1_night
     out.push_back(sc);
 
     // ============================================================ DAY 2
@@ -236,7 +236,7 @@ void BuildStory(std::vector<Scene>& out) {
     sc.steps.push_back(Doodle(1, 0.22f));   // the house with the sun, right before the dark
     sc.steps.push_back(Step{ ST_FAINT, "", "", "", 0, 0, 0 });
     sc.steps.push_back(Say("You... Faint."));
-    sc.steps.push_back(Step{ ST_END, "", "", "", 23, 0, 0 });   // -> day3_school
+    sc.steps.push_back(Step{ ST_END, "", "", "", 25, 0, 0 });   // -> day3_school
     out.push_back(sc);
 
     // ============================================================ DAY 3
@@ -279,7 +279,7 @@ void BuildStory(std::vector<Scene>& out) {
     sc.steps.push_back(Say("You sit on the bed and take the scolding like homework, all of it, word for word, in case any of it is on the test."));
     sc.steps.push_back(Wait(1.8f));
     sc.steps.push_back(Fade(1.0f, 2.2f));
-    sc.steps.push_back(Step{ ST_END, "", "", "", 22, 0, 0 });   // -> day5to11 (the skipped days)
+    sc.steps.push_back(Step{ ST_END, "", "", "", 24, 0, 0 });   // -> day5to11 (the skipped days)
     out.push_back(sc);
 
     // ============================================================ DAY 12 - EXAM 1
@@ -385,6 +385,60 @@ void BuildStory(std::vector<Scene>& out) {
     sc.steps.push_back(Step{ ST_END, "", "", "", 17, 0, 0 });   // -> part2
     out.push_back(sc);
 
+    // ============================================================ SCENE 6.0 - THE DAILY GRIND, DARKER (i)
+    // Days 19-21. The master prompt's Scene 6.0 sanctions exactly this: study
+    // nights with the hallucination director at full intensity, forced overrides
+    // inside ordinary moments (breakfast, class), no new plot - escalation of
+    // the systems Part 1 already built. The silence about the results is the
+    // escalation: in Part 1 they shouted; in Part 2 they have stopped asking.
+    sc = Scene(); sc.id = "day19"; sc.room = ROOM_STUDY;
+    sc.steps.push_back(Room(ROOM_STUDY));
+    sc.steps.push_back(Fade(1.0f, 0.6f));
+    sc.steps.push_back(Fade(0.0f, 1.8f));
+    sc.steps.push_back(Card("DAY 19", 1.8f));
+    sc.steps.push_back(Say("Breakfast happens without a word about the results. The silence has a shape, and the shape is a timetable."));
+    sc.steps.push_back(Choice("A: Say something about the exam", "B: Eat and go", 19, 19, true));
+    sc.steps.push_back(Say("You ate and went. The toast tasted like the page you fell asleep on."));
+    sc.steps.push_back(Study(16, 4, false, true, true));
+    sc.steps.push_back(Card("DAY 20", 1.8f));
+    sc.steps.push_back(Say("In class the teacher writes an example on the board. You copy it twice: once for the subject, once for you."));
+    sc.steps.push_back(Choice("A: Put your hand up", "B: Copy it a third time", 19, 19, true));
+    sc.steps.push_back(Say("You copied it a third time. The board waited. The board is patient."));
+    sc.steps.push_back(Study(18, 5, false, true, true));
+    sc.steps.push_back(Card("DAY 21", 1.8f));
+    sc.steps.push_back(Say("The doorway person is back. You do not look up this time. Looking up is how it learns you."));
+    sc.steps.push_back(Wait(1.6f));
+    sc.steps.push_back(Say("The whispers have your timetable now. They read it back to you in your own voice, and they do not skip the breaks."));
+    sc.steps.push_back(Study(16, 5, false, true, true));
+    sc.steps.push_back(Wait(1.2f));
+    sc.steps.push_back(Fade(1.0f, 2.0f));
+    sc.steps.push_back(Step{ ST_END, "", "", "", 18, 0, 0 });   // -> day22
+    out.push_back(sc);
+
+    // ============================================================ SCENE 6.0 - THE DAILY GRIND, DARKER (ii)
+    // Days 22-23. The night before the test that opens Part 2's DAY 24
+    // breakfast. The mirror beat is the bathroom doing what the desk does:
+    // showing him something he cannot afford to look at properly.
+    sc = Scene(); sc.id = "day22"; sc.room = ROOM_STUDY;
+    sc.steps.push_back(Room(ROOM_STUDY));
+    sc.steps.push_back(Fade(1.0f, 0.6f));
+    sc.steps.push_back(Fade(0.0f, 1.8f));
+    sc.steps.push_back(Card("DAY 22", 1.8f));
+    sc.steps.push_back(Say("The bathroom mirror has started showing you tired even after you slept. You stop turning the light on in there."));
+    sc.steps.push_back(Choice("A: Look properly", "B: Rinse your face in the dark", 19, 19, true));
+    sc.steps.push_back(Say("You rinsed your face in the dark. It is amazing how much of a day you can do without a mirror."));
+    sc.steps.push_back(Study(18, 5, false, true, true));
+    sc.steps.push_back(Card("DAY 23", 1.8f));
+    sc.steps.push_back(Say("There is a test tomorrow. You have known for a week. Knowing and studying stopped being the same size days ago."));
+    sc.steps.push_back(Choice("A: Sleep", "B: One more hour", 19, 19, true));
+    sc.steps.push_back(Say("One more hour became three. The lamp did not flicker once. It is the only thing in the house that never gets tired."));
+    sc.steps.push_back(Study(16, 5, false, true, true));
+    sc.steps.push_back(Say("Tomorrow there is a breakfast where nobody will mention the results, and a desk, and the hours in between."));
+    sc.steps.push_back(Wait(1.4f));
+    sc.steps.push_back(Fade(1.0f, 2.2f));
+    sc.steps.push_back(Step{ ST_END, "", "", "", 19, 0, 0 });   // -> part2
+    out.push_back(sc);
+
     // ============================================================ PART 2 - THE GRIND
     sc = Scene(); sc.id = "part2"; sc.room = ROOM_STUDY;
     sc.steps.push_back(Room(ROOM_STUDY));
@@ -395,7 +449,7 @@ void BuildStory(std::vector<Scene>& out) {
     sc.steps.push_back(Say("Part 2 starts the darker turn of the story where forced choices and many dark things happen before he kills himself."));
     sc.steps.push_back(Card("DAY 24", 1.8f));
     sc.steps.push_back(Say("Breakfast. They talk about you while you sit between them."));
-    sc.steps.push_back(Choice("A: Tell them you are not okay", "B: Say nothing", 17, 17, true));
+    sc.steps.push_back(Choice("A: Tell them you are not okay", "B: Say nothing", 19, 19, true));
     sc.steps.push_back(Say("You said nothing. Saying nothing is a skill, and by now you are good at it."));
     sc.steps.push_back(Study(7, 4, false, false, true));
     sc.steps.push_back(Card("DAY 28", 1.8f));
@@ -403,20 +457,20 @@ void BuildStory(std::vector<Scene>& out) {
     // Part 2 overrides A LOT (spec Section 6, global rules): the player keeps
     // choosing and the house keeps taking it back.
     sc.steps.push_back(Say("In the morning there is a test you have not revised for."));
-    sc.steps.push_back(Choice("A: Ask for a day to prepare", "B: Say nothing and sit it", 17, 17, true));
+    sc.steps.push_back(Choice("A: Ask for a day to prepare", "B: Say nothing and sit it", 19, 19, true));
     sc.steps.push_back(Say("You asked. Your mother was already on the phone to the school before you finished the sentence."));
     sc.steps.push_back(Say("You wake at the desk with your cheek on the page."));
     sc.steps.push_back(Say("It is 4 in the morning. The page is wet where your mouth was open."));
-    sc.steps.push_back(Choice("A: Go to bed", "B: Keep going", 17, 17, true));
+    sc.steps.push_back(Choice("A: Go to bed", "B: Keep going", 19, 19, true));
     sc.steps.push_back(Card("DAY 30", 1.8f));
     sc.steps.push_back(Say("You eat standing up now, over the sink, so the plate can go straight back to studying."));
-    sc.steps.push_back(Choice("A: Sit down and finish the plate", "B: Put it back in the cupboard", 17, 17, true));
+    sc.steps.push_back(Choice("A: Sit down and finish the plate", "B: Put it back in the cupboard", 19, 19, true));
     sc.steps.push_back(Say("You sat down. Something about sitting down for a meal felt like being watched."));
     sc.steps.push_back(Study(7, 5, false, true, true));
     sc.steps.push_back(Card("DAY 33", 1.8f));
     sc.steps.push_back(Say("The teacher asks if you are sleeping enough. You say yes."));
-    sc.steps.push_back(Choice("A: Tell the truth", "B: Say you are fine", 17, 17, true));
-    sc.steps.push_back(Step{ ST_END, "", "", "", 24, 0, 0 });   // -> part2b (the machine phase)
+    sc.steps.push_back(Choice("A: Tell the truth", "B: Say you are fine", 19, 19, true));
+    sc.steps.push_back(Step{ ST_END, "", "", "", 26, 0, 0 });   // -> part2b (the machine phase)
     out.push_back(sc);
 
     // ============================================================ 6.1 THE CONFESSION
@@ -438,7 +492,7 @@ void BuildStory(std::vector<Scene>& out) {
     sc.steps.push_back(Say("Then he says he has to go home. He says it twice, the way people do when it is not true."));
     sc.steps.push_back(Wait(2.2f));
     sc.steps.push_back(Fade(1.0f, 2.6f));
-    sc.steps.push_back(Step{ ST_END, "", "", "", 19, 0, 0 });   // -> day40
+    sc.steps.push_back(Step{ ST_END, "", "", "", 21, 0, 0 });   // -> day40
     out.push_back(sc);
 
     // ============================================================ 6.2 DAY 40 - THE FIRST FAIL
@@ -452,7 +506,7 @@ void BuildStory(std::vector<Scene>& out) {
     sc.steps.push_back(Card("FAIL", 3.2f));
     sc.steps.push_back(Say("For the first time in your life, on paper, you fail."));
     // Pillar 2: even the choice of whether to tell them is not his.
-    sc.steps.push_back(Choice("A: Show them the paper", "B: Leave it in your bag", 19, 19, true));
+    sc.steps.push_back(Choice("A: Show them the paper", "B: Leave it in your bag", 21, 21, true));
     sc.steps.push_back(Room(ROOM_LIVING));
     sc.steps.push_back(Fade(1.0f, 1.2f));
     sc.steps.push_back(Fade(0.0f, 1.4f));
@@ -461,7 +515,7 @@ void BuildStory(std::vector<Scene>& out) {
     sc.steps.push_back(Say("The date is the only thing you still write neatly."));
     sc.steps.push_back(Wait(2.0f));
     sc.steps.push_back(Fade(1.0f, 2.4f));
-    sc.steps.push_back(Step{ ST_END, "", "", "", 20, 0, 0 });   // -> day47
+    sc.steps.push_back(Step{ ST_END, "", "", "", 22, 0, 0 });   // -> day47
     out.push_back(sc);
 
     // ============================================================ 6.3 DAY 47 - THE ROOFTOP
@@ -482,7 +536,7 @@ void BuildStory(std::vector<Scene>& out) {
     sc.steps.push_back(Doodle(0, 0.24f));   // the smiling boy, on the rooftop
     sc.steps.push_back(Say("You take one step forward, and you jum-"));
     sc.steps.push_back(Step{ ST_CUT, "", "", "", 0, 0, 0 });
-    sc.steps.push_back(Step{ ST_END, "", "", "", 21, 0, 0 });   // -> book
+    sc.steps.push_back(Step{ ST_END, "", "", "", 23, 0, 0 });   // -> book
     out.push_back(sc);
 
     // ============================================================ 6.4 THE BOOK
@@ -566,7 +620,7 @@ void BuildStory(std::vector<Scene>& out) {
     sc.steps.push_back(Say("The lamp stays on so long now that the wall behind the desk has a bright rectangle printed on it."));
     sc.steps.push_back(Say("You touch it with your hand. The paint is warm."));
     sc.steps.push_back(Study(9, 5, false, true, true));
-    sc.steps.push_back(Choice("A: Open the window", "B: Leave it shut", 24, 24, true));
+    sc.steps.push_back(Choice("A: Open the window", "B: Leave it shut", 26, 26, true));
     sc.steps.push_back(Say("You opened it. The air came in and the room got colder and you closed it again yourself."));
     sc.steps.push_back(Card("DAY 35", 1.8f));
     sc.steps.push_back(Say("Your mother knocks. You say studying. Through the door that is the only word she hears, so it is the only word you say."));
@@ -574,12 +628,12 @@ void BuildStory(std::vector<Scene>& out) {
     // Pillar 2 through an ordinary moment: this override has no plot importance
     // at all, which is exactly why it belongs here. By Part 2 even dinner is
     // decided by the house.
-    sc.steps.push_back(Choice("A: Go and eat something", "B: Stay at the desk", 24, 24, true));
+    sc.steps.push_back(Choice("A: Go and eat something", "B: Stay at the desk", 26, 26, true));
     sc.steps.push_back(Study(9, 5, false, true, true));
     sc.steps.push_back(Say("Tomorrow there is a stairwell, and a friend, and a thing you have been carrying that is too heavy to keep carrying."));
     sc.steps.push_back(Wait(1.4f));
     sc.steps.push_back(Fade(1.0f, 2.2f));
-    sc.steps.push_back(Step{ ST_END, "", "", "", 18, 0, 0 });   // -> confession
+    sc.steps.push_back(Step{ ST_END, "", "", "", 20, 0, 0 });   // -> confession
     out.push_back(sc);
 
     // ============================================================ DAY 1 NIGHT - THE TIMETABLE IS BORN

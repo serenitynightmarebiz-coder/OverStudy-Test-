@@ -55,6 +55,8 @@ NIGHT = {
     'day5to11':       (26.0, 70.0),
     'part2':          (24.0, 70.0),
     'part2b':         (24.0, 70.0),
+    'day19':          (24.0, 70.0),   # Scene 6.0 grind nights, same study room
+    'day22':          (24.0, 70.0),
     'day40':          (24.0, 75.0),
     'day18_results':  (26.0, 75.0),
     'title':          (12.0, 60.0),   # a menu card: dark by design, not a black box
