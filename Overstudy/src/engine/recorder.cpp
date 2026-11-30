@@ -14,7 +14,9 @@
 #include <vector>
 
 namespace {
-    const int   kFps      = 15;      // capture rate; enough to spot bugs
+    const int   kFps      = 30;      // capture rate; 15 was enough to spot bugs,
+                                     // 30 keeps motion readable when a 4x autoplay
+                                     // recording is slowed back to 1x for viewing
     const int   kOutW     = 640;     // stored frame size
     const int   kOutH     = 360;
     const float kFrameDt  = 1.0f / kFps;
