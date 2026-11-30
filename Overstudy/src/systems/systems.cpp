@@ -329,7 +329,12 @@ void Sys::HalluDraw(float t) {
     p.scale = 1.0f;
     p.visible = true;
     static char buf[40];
-    snprintf(buf, sizeof(buf), "person_crowd_%d", g_sightWhich);
+    // The picker used to ask for person_crowd_5, which build_cast.py never wrote
+    // (the files on disk are the base model and _3/_4). PersonModel() remembers a
+    // miss and returns null, so the figure silently vanished for a third of its
+    // appearances. Cycle the three files that exist.
+    static const char* const kCrowd[3] = { "person_crowd", "person_crowd_3", "person_crowd_4" };
+    snprintf(buf, sizeof(buf), "%s", kCrowd[g_sightWhich % 3]);
     p.glb = buf;
     World::DrawPerson(p, t);
 }

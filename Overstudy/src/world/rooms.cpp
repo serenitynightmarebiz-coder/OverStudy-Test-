@@ -744,7 +744,12 @@ static void RoomClassroom(float t) {
     {
         Person teacher; teacher.pos = Vector3{ 0.20f, 0.0f, -2.75f }; teacher.yaw = 0.0f;
         teacher.pose = POSE_STAND;
-        teacher.glb = Cast("teacher", InScene("day1_morning") ? 2 : 1);
+        // Variant 2 was the morning's "different teacher", but person_teacher_2.glb
+        // was never generated - the loader failed silent and the teacher simply did
+        // not render in that scene. One teacher is also the story's truth: it is the
+        // same person every scene. Variant 1 everywhere until a variant is actually
+        // generated (tools/test_ship_set.py now fails on exactly this class of bug).
+        teacher.glb = Cast("teacher", 1);
         teacher.shirt = C(70, 62, 58);
         World::DrawPerson(teacher, t);
         // One pupil is still crossing the room to his desk: a walk cycle in the
@@ -908,7 +913,10 @@ static void RoomStaff(float t) {
     if (InScene("day1_office") || InScene("day18_results") || InScene("day40")) {
         // Behind the desk, not in it: at z = -0.60 both of them stood inside
         // the desktop, which spans x +-1.10 and z -1.05..-0.15.
-        Npc(Cast("teacher", 2), Vector3{ -0.55f, 0.0f, -1.34f }, 3.1416f, POSE_STAND, 1.0f, t);
+        // person_teacher_2 was never generated (tools/test_ship_set.py catches
+        // exactly this), so the office has been drawing only the invigilator. The
+        // story has one teacher; variant 1 is that person.
+        Npc(Cast("teacher", 1), Vector3{ -0.55f, 0.0f, -1.34f }, 3.1416f, POSE_STAND, 1.0f, t);
         // the second adult crosses the room to the filing cabinet and back: two
         // figures standing behind a desk for a whole scene is a photograph
         Walker(Cast("invigilator", 2), Vector3{ 0.95f, 0.0f, -1.30f },
