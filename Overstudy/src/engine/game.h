@@ -151,8 +151,9 @@ namespace Interact {
     void Update(float dt);
     void DrawWorld();
     void Draw();
-    void BuildRoom(RoomId r);
+    void BuildRoom(RoomId r, int phase);
     void DebugFindAll();
+    void AutoFind();          // autoplay: inspect one item at reading pace
 }
 
 namespace World {

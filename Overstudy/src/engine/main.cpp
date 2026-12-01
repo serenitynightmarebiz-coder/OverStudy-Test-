@@ -122,12 +122,25 @@ static const char* StepKindName(StepKind k) {
         case ST_THOUGHT:return "thought";
         case ST_CRY:    return "cry";
         case ST_MARKS:  return "marks";
+        case ST_INTERACT: return "interact";
+        case ST_CODE:   return "code";
         default:        return "?";
     }
 }
 
 // ---------------------------------------------------------------- scene flow
 static void PlacePlayer(RoomId room, bool keepFirstPerson);
+
+// Which escalation tier a scene's inspection text belongs to: 0 = early
+// Part 1, 1 = the exam stretch, 2 = Part 2's black-and-white era. Kept as an
+// id list (the same pattern the validate gate uses for its Part 1/Part 2
+// override rule) so scene renumbering cannot silently shift the phase.
+static int InteractPhase(const std::string& id) {
+    if (id == "part2" || id == "part2b" || id == "confession" || id == "day40" ||
+        id == "day47" || id == "day19" || id == "day22") return 2;
+    if (id == "day12" || id == "day16" || id == "day18_tuition" || id == "day18_results") return 1;
+    return 0;
+}
 
 void StartScene(int idx) {
     if (idx < 0 || idx >= (int)G.scenes.size()) { G.running = false; return; }
@@ -244,6 +257,19 @@ void AdvanceStep() {
             G.choicePick = -1;
             G.choiceOverride = false;
             G.choiceLock = 0;
+            break;
+        case ST_INTERACT:
+            // The search beat: walk the room, look at what matters. The hotspot
+            // set is the room's own furniture with its consequence text - the
+            // system was built for exactly this and then never wired in, so
+            // every Inspect() step silently no-oped and the game skipped its
+            // own exploration. The text escalates with the story phase: the
+            // same clock reads differently on day 2 and on day 40.
+            G.firstPerson = true;
+            G.hint = st.text.empty() ? "Look around." : st.text;
+            G.hintAlpha = 1.0f;
+            Interact::BuildRoom((RoomId)s.room, InteractPhase(s.id));
+            Interact::ResetFound();
             break;
         case ST_STUDY: {
             StudyConfig c;
@@ -676,6 +702,23 @@ static void UpdateStep(float dt) {
         case ST_STUDY:
             UpdateStudy(dt);
             break;
+        case ST_INTERACT: {
+            Interact::Update(dt);
+            // Autoplay inspects like a person: the first find waits 8 game-
+            // seconds (walk in, orient), each next one 6 (walk over, read) -
+            // the estimate counts the looking and the crossing.
+            if (g_auto) {
+                static float autoLook = 0.0f;
+                autoLook += dt;
+                const float dwell = Interact::Found() == 0 ? 8.0f : 6.0f;
+                if (autoLook > dwell) {
+                    autoLook = 0.0f;
+                    Interact::AutoFind();
+                }
+            }
+            if (Interact::Complete(st.i0)) AdvanceStep();
+            break;
+        }
         case ST_MARKS:
             if (G.stepT >= 3.2f) AdvanceStep();
             break;
@@ -815,6 +858,13 @@ void DrawWorldForStep() {
     Gfx::BeginScene(cam);
     RoomLight(room, G.clock);
     World::DrawRoom(room, G.clock);
+    // The search beat's in-world layer: item markers and the found flash live
+    // in the room's own perspective, so they must draw inside the 3D pass.
+    if (G.sceneIdx >= 0 && G.sceneIdx < (int)G.scenes.size() &&
+        G.stepIdx >= 0 && G.stepIdx < (int)G.scenes[G.sceneIdx].steps.size() &&
+        G.scenes[G.sceneIdx].steps[G.stepIdx].kind == ST_INTERACT) {
+        Interact::DrawWorld();
+    }
 
     // the book on the title desk
     if (room == ROOM_TITLEDESK) {
@@ -847,6 +897,7 @@ static void DrawSceneUI() {
     }
     if (st.kind == ST_CHOICE) DrawChoice();
     if (st.kind == ST_STUDY) DrawStudy();
+    if (st.kind == ST_INTERACT) Interact::Draw();
     if (st.kind == ST_MARKS) {
         float sc = UiScale();
         float a = std::min(1.0f, G.stepT * 1.4f);

@@ -35,7 +35,15 @@ END_SCENE = 'book'
 # is wall span x OV_SPEED (the game clock accumulates scaled time, so a 4x run's
 # span quadruples back to the 1x experience). Band is generous: pacing may drift
 # +-25% without a tuning pass being a failure.
-EST_MIN, EST_MAX = 50.0, 75.0
+EST_MIN, EST_MAX = 35.0, 70.0
+# The owner's pacing directive, encoded: the desk is a spike, not the game.
+# Study minigames must not dominate the runtime - the player should walk the
+# world and face the consequences. Measured 2026-11-30: study was 76% of the
+# run and Inspect steps never ran at all (the ST_INTERACT handler was missing,
+# so every exploration beat silently no-oped).
+STUDY_MAX_SHARE = 35.0
+WALK_MIN_SHARE = 45.0     # interact + say + walk combined
+MIN_INTERACT_STEPS = 8    # the story must tour its rooms
 
 
 def parse(path):
@@ -99,6 +107,35 @@ def main():
         if not EST_MIN <= est <= EST_MAX:
             fails.append('estimated 1x playthrough is %.1f min (band %.0f-%.0f)'
                          % (est, EST_MIN, EST_MAX))
+
+        # ---- pacing mix: what the player's hour is made of
+        kind_dur, kind_cnt = {}, {}
+        step_events = [e for e in events if e[1] == 'STEP']
+        for i in range(len(step_events) - 1):
+            (t1, _, d1), (t2, _, d2) = step_events[i], step_events[i + 1]
+            m1 = re.search(r'kind=([a-z?]+)', d1)
+            if m1 and 'scene=' in d1 and 'scene=' in d2 and \
+               d1.split('scene=')[1].split()[0] == d2.split('scene=')[1].split()[0]:
+                k = m1.group(1)
+                kind_dur[k] = kind_dur.get(k, 0) + (t2 - t1).total_seconds()
+                kind_cnt[k] = kind_cnt.get(k, 0) + 1
+        total = sum(kind_dur.values())
+        if total > 0:
+            study_share = 100.0 * kind_dur.get('study', 0) / total
+            walkish = sum(kind_dur.get(k, 0) for k in ('interact', 'say', 'walk'))
+            walk_share = 100.0 * walkish / total
+            print('pacing mix: study %.1f%% (cap %.0f), walk+say+inspect %.1f%% (floor %.0f)'
+                  % (study_share, STUDY_MAX_SHARE, walk_share, WALK_MIN_SHARE))
+            if study_share > STUDY_MAX_SHARE:
+                fails.append('study minigames are %.1f%% of the run (cap %.0f%%) - the desk '
+                             'is a spike, not the game' % (study_share, STUDY_MAX_SHARE))
+            if walk_share < WALK_MIN_SHARE:
+                fails.append('walking+dialogue+inspection are only %.1f%% of the run '
+                             '(floor %.0f%%)' % (walk_share, WALK_MIN_SHARE))
+        n_inter = kind_cnt.get('interact', 0)
+        if n_inter < MIN_INTERACT_STEPS:
+            fails.append('only %d inspection beats ran (need %d) - the rooms must be '
+                         'walked, not skipped' % (n_inter, MIN_INTERACT_STEPS))
 
     if fails:
         print('\nFAIL:')

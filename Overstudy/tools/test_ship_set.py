@@ -63,7 +63,17 @@ def reachable_models():
         var = int(var)
         precise.add('person_%s' % role if var <= 1 else 'person_%s_%d' % (role, var))
     precise |= set(re.findall(r'Scenery\("([a-z_0-9]+)"', src))
+    # Interact hotspots: a kind whose Add() call passes drawModel=false is an
+    # intentional hotspot-only marker (invisible furniture: a doorway, a window
+    # pane) - it must NOT demand a .glb on disk. Everything else a hotspot
+    # names must ship, or it renders empty on Android.
+    hotspot_only = set()
+    for m in re.finditer(r'Add\([^;]*?"([a-z_0-9]+)"[^;]*?\);', src):
+        call = m.group(0)
+        if re.search(r',\s*false\s*\)\s*;?$', call):
+            hotspot_only.add(m.group(1))
     precise |= set(re.findall(r'Add\([A-Za-z_., ()]*"([a-z_0-9]+)"', src))
+    precise -= hotspot_only
     return conservative | precise, precise
 
 

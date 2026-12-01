@@ -513,9 +513,13 @@ void UpdateStudy(float dt) {
             // words leave the page while he is still reading (the DrawStudy
             // fade), so a human answers sooner, from what he got - the pressure
             // is the mechanic, and the window models it.
+            // Quiz pace, not novel pace: the desk is a spike, not the game
+            // (owner's directive). Nights 1-3 keep the text on the page; from
+            // night 4 the words leave while he is still reading (the DrawStudy
+            // fade), so a human answers sooner, from what he got.
             const float window = G.study.night >= 4
-                ? std::clamp(9.0f + 0.06f * chars, 11.0f, 18.0f)
-                : std::clamp(9.0f + 0.08f * chars, 13.0f, 24.0f);
+                ? std::clamp(6.0f + 0.04f * chars, 7.0f, 11.0f)
+                : std::clamp(7.0f + 0.05f * chars, 8.0f, 13.0f);
             if (autoT > window) {
                 autoT = 0.0f;
                 confirm = true;

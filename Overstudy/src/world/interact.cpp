@@ -173,45 +173,57 @@ void Update(float dt) {
         Log::Event("EVID", "found %d/%d %s", Found(), Total(), g_items[hit].title.c_str());
     }
 }
+// Autoplay inspects like a person: one item per call, with the same feedback a
+// real tap gives, so the playthrough estimate counts the reading time. The
+// caller paces the calls; this just performs one inspection.
+void AutoFind() {
+    for (auto& i : g_items) {
+        if (i.found) continue;
+        i.found = true;
+        g_crossA = 1.0f;
+        Flash(i.title);
+        Aud::Play(SND_PAGE, 0.55f);
+        Log::Event("EVID", "found %d/%d %s", Found(), Total(), i.title.c_str());
+        return;
+    }
+}
 //CHUNK6
 void DrawWorld() {
     if (getenv("OV_NOITEMS")) return;
     Gfx::PushLit();   // lamp/fog/camera state for every lit GLB this frame
     for (int i = 0; i < (int)g_items.size(); i++) {
         Item& it = g_items[i];
-        if (!it.hasModel) continue;
-        float s = it.radius * 2.2f;
-        Gfx::SetGrime(it.pos.y);
-        // the hotspot's y is the floor under the prop, not its origin
-        const float base = Gfx::ModelBaseY(it.model) * s;
-        DrawModelEx(it.model, Vector3{ it.pos.x, it.pos.y - base, it.pos.z },
-                    Vector3{0,1,0}, 0.0f, Vector3{s,s,s}, Gfx::LitTint());
+        if (it.hasModel) {
+            float s = it.radius * 2.2f;
+            Gfx::SetGrime(it.pos.y);
+            // the hotspot's y is the floor under the prop, not its origin
+            const float base = Gfx::ModelBaseY(it.model) * s;
+            DrawModelEx(it.model, Vector3{ it.pos.x, it.pos.y - base, it.pos.z },
+                        Vector3{0,1,0}, 0.0f, Vector3{s,s,s}, Gfx::LitTint());
+        } else {
+            // Hotspot-only items are invisible furniture: a wire sphere marks
+            // where the consequence lives. World-space, so it must draw inside
+            // the 3D pass - the old single Draw() mixed 3D and 2D calls, which
+            // projected the spheres through the 2D matrix into the wrong place.
+            Vector3 dv = Vector3Subtract(it.pos, CamPos());
+            if (Vector3Length(dv) > 14.0f) continue;
+            Color c = it.found ? Color{120, 180, 140, 90} : Color{232, 206, 140, 140};
+            if (i == g_focus && !it.found) c = Color{255, 236, 180, 200};
+            DrawSphereWires(it.pos, it.radius * 1.15f, 8, 8, c);
+        }
     }
 }
 
 void Draw() {
     if (g_items.empty()) return;
     float sc = UiSc();
+    // Screen-space layer only: the focus ring, the prompt, the found flash and
+    // the counter. The world-space markers live in DrawWorld() (3D pass).
     Vector3 o = CamPos();
-    Vector3 fwd = Vector3Subtract(G.cam.target, o);
-    fwd = Vector3Normalize(fwd);
-    for (int i = 0; i < (int)g_items.size(); i++) {
-        Item& it = g_items[i];
-        Vector3 dv = Vector3Subtract(it.pos, o);
-        float dist = Vector3Length(dv);
-        if (dist > 14.0f) continue;
-        Vector3 dir = Vector3Normalize(dv);
-        if (Vector3DotProduct(fwd, dir) < 0.86f) continue;
-        float r = it.radius * std::max(0.35f, 1.0f - dist * 0.05f);
-        Color c = it.found ? Color{120, 180, 140, 255} : Color{232, 206, 140, 255};
-        if (i == g_focus && !it.found) c = Color{255, 236, 180, 255};
-        if (!it.hasModel) {
-            DrawSphereWires(it.pos, r, 8, 8, c);
-        }
-        if (i == g_focus && !it.found) {
-            Vector2 s = GetWorldToScreen(it.pos, G.cam);
-            DrawCircleLines((int)s.x, (int)s.y, 14 * sc, Color{255,236,180,255});
-        }
+    Vector3 fwd = Vector3Normalize(Vector3Subtract(G.cam.target, o));
+    if (g_focus >= 0 && !g_items[g_focus].found) {
+        Vector2 s = GetWorldToScreen(g_items[g_focus].pos, G.cam);
+        DrawCircleLines((int)s.x, (int)s.y, (int)(14 * sc), Color{255,236,180,255});
     }
     if (g_focus >= 0 && !g_items[g_focus].found && g_promptAlpha > 0.01f) {
         const char* t = g_items[g_focus].title.c_str();
@@ -233,20 +245,93 @@ void Draw() {
     }
 }
 //CHUNK7
-void BuildRoom(RoomId r) {
+void BuildRoom(RoomId r, int phase) {
     Clear();
     g_focus = -1;
+    // The room's own furniture is the story's consequence ledger. The same
+    // objects read differently as the story darkens: phase 0 is Part 1's early
+    // days, phase 1 is the exam stretch, phase 2 is Part 2's black-and-white
+    // era. The escalation is the point - the player walks the same room and
+    // watches it stop being a bedroom.
+    auto pick = [](int p, const char* t0, const char* t1, const char* t2) {
+        return p == 0 ? t0 : (p == 1 ? t1 : t2);
+    };
     switch (r) {
         case ROOM_STUDY:
-            Add(r, "desk",     0.00f, 0.72f, -1.85f, 0.30f, "the desk",  "The desk is empty except for a single sheet of paper.", 0, false);
-            Add(r, "bookshelf", 1.30f, 1.55f, -2.10f, 0.26f, "the shelf", "Three books. One of them has a page dog-eared at day twelve.", 0, false);
-            Add(r, "lamp",    -0.50f, 0.80f, 0.06f, 0.20f, "the lamp",  "The lamp hums. It has been on since yesterday.", 0, false);
-            Add(r, "clock",    2.02f, 1.70f, -1.35f, 0.22f, "the clock", "The clock reads 03:17 and has stopped.", 0, false);
+            Add(r, "desk",     0.00f, 0.72f, -1.85f, 0.30f, "the desk",
+                pick(phase,
+                     "The desk is empty except for a single sheet of paper.",
+                     "The desk holds three pens, a ruler and a stack of worksheets. None of it is yours. It is the schedule's.",
+                     "Today's sheet is on the desk. Yesterday's is underneath it. Under that is the timetable. Under that, there is no desk."),
+                0, false);
+            Add(r, "bookshelf", 1.30f, 1.55f, -2.10f, 0.26f, "the shelf",
+                pick(phase,
+                     "Three books. One of them has a page dog-eared at day twelve.",
+                     "The dog-eared page is day twelve. You have read past it four times since.",
+                     "Three books. You could recite two of them from memory. The third one is winning."),
+                0, false);
+            Add(r, "lamp",    -0.50f, 0.80f, 0.06f, 0.20f, "the lamp",
+                pick(phase,
+                     "The lamp hums. It has been on since yesterday.",
+                     "The lamp hums. You stopped hearing it, the way you stopped hearing the fridge.",
+                     "The lamp hums at the same pitch as the fridge. The whole house hums back."),
+                0, false);
+            Add(r, "clock",    2.02f, 1.70f, -1.35f, 0.22f, "the clock",
+                pick(phase,
+                     "The clock reads 03:17 and has stopped.",
+                     "The clock reads 03:17. It has read 03:17 for nine days.",
+                     "You stopped winding the clock. The timetable keeps the time now."),
+                0, false);
+            Add(r, "radio",   0.45f, 0.74f, -1.80f, 0.14f, "the radio",
+                pick(phase,
+                     "A radio on the desk. It is off. Nobody has turned it on since the ceremony.",
+                     "The radio is off. The news would only be about exams anyway.",
+                     "The radio stays off. Quiet is one less thing to think about."),
+                0);
+            Add(r, "window",   1.95f, 1.50f, 0.60f, 0.35f, "the window",
+                pick(phase,
+                     "The window shows the streetlight. You are not in it.",
+                     "The streetlight is on. You check it the way other people check the weather.",
+                     "The streetlight goes off at dawn. That is how the window tells you what kind of day it will be."),
+                0, false);
+            Add(r, "door",     0.00f, 1.10f, 2.20f, 0.30f, "the door",
+                pick(phase,
+                     "The door is shut. Nobody has knocked today.",
+                     "The door stays shut. A knock would be a question, and questions cost hours.",
+                     "The door knows one word: studying. Through the door, it is the only word you say."),
+                0, false);
             break;
         case ROOM_LIVING:
-            Add(r, "bed",      0.00f, 0.45f, 1.00f, 0.45f, "the couch", "You have not sat on it since the evening they told you.", 0, false);
-            Add(r, "plant",    -1.85f, 1.62f, 1.15f, 0.30f, "the lamp",  "The floor lamp has been on all evening.", 0, false);
-            Add(r, "chair",    1.42f, 0.45f, 0.92f, 0.24f, "the chair", "A chair pulled out from the table. You have not sat in it for days.", 0, false);
+            Add(r, "bed",      0.00f, 0.45f, 1.00f, 0.45f, "the couch",
+                pick(phase,
+                     "You have not sat on it since the evening they told you.",
+                     "The couch keeps your shape. You sit on its edge anyway.",
+                     "You sit on the edge of the couch. Sitting properly would mean staying."),
+                0, false);
+            Add(r, "plant",    -1.85f, 1.62f, 1.15f, 0.30f, "the lamp",
+                pick(phase,
+                     "The floor lamp has been on all evening.",
+                     "The floor lamp has been on all evening. Nobody switched it off.",
+                     "The floor lamp is on. It is daytime. Nobody has noticed, including you."),
+                0, false);
+            Add(r, "chair",    1.42f, 0.45f, 0.92f, 0.24f, "the chair",
+                pick(phase,
+                     "A chair pulled out from the table. You have not sat in it for days.",
+                     "The chair is still pulled out. Nobody has pushed it back in.",
+                     "The chair is still pulled out from the table. It has been weeks. Nobody mentions it."),
+                0, false);
+            Add(r, "door",     0.00f, 1.10f, 2.40f, 0.30f, "their door",
+                pick(phase,
+                     "Their door is shut. The television murmurs through it, laughing at something.",
+                     "Their door is shut. The television laughs at something. It is not with you.",
+                     "Their door is shut. You are grateful. You hate that you are grateful."),
+                0, false);
+            Add(r, "window",  -2.85f, 1.60f, 0.00f, 0.35f, "the window",
+                pick(phase,
+                     "The window is getting dark. You did not see it happen.",
+                     "The window is dark. The streetlight came on without you noticing.",
+                     "The window is dark. Days end now without asking you first."),
+                0, false);
             break;
         case ROOM_HALL:
             Add(r, "bookshelf", -1.16f, 1.60f, -0.10f, 0.26f, "the cupboard", "Meter cupboard. The door does not shut.", 0, false);
@@ -254,9 +339,21 @@ void BuildRoom(RoomId r) {
             Add(r, "clock",     0.00f, 1.60f, -1.55f, 0.22f, "the notice", "A notice about the fire door, taped at eye height.", 0, false);
             break;
         case ROOM_KITCHEN:
-            Add(r, "chair",     0.30f, 0.45f, 0.90f, 0.24f, "the chair", "One chair. The table is set for one.", 0);
-            Add(r, "plant",     -1.30f, 0.30f, -1.10f, 0.28f, "the plant", "A small plant on the windowsill. It is turning towards the glass.", 0);
-            Add(r, "lamp",      1.25f, 1.00f, 0.20f, 0.20f, "the lamp",  "The kitchen bulb buzzes louder than the study lamp.", 0);
+            Add(r, "chair",     0.30f, 0.45f, 0.90f, 0.24f, "the chair",
+                pick(phase,
+                     "One chair. The table is set for one.",
+                     "One chair. The table is set for one, and the setting has stopped being for guests.",
+                     "One chair. The table has been set for one for a month."), 0);
+            Add(r, "plant",     -1.30f, 0.30f, -1.10f, 0.28f, "the plant",
+                pick(phase,
+                     "A small plant on the windowsill. It is turning towards the glass.",
+                     "The plant on the windowsill has turned fully towards the glass. There is nothing out there.",
+                     "The plant on the windowsill is dead. You keep watering it. Ritual is a kind of hope."), 0);
+            Add(r, "lamp",      1.25f, 1.00f, 0.20f, 0.20f, "the lamp",
+                pick(phase,
+                     "The kitchen bulb buzzes louder than the study lamp.",
+                     "The kitchen bulb buzzes. It is the loudest thing in the house after midnight.",
+                     "The kitchen bulb buzzes. You eat under it standing up, so the plate can go straight back."), 0);
             break;
         default: break;
     }
