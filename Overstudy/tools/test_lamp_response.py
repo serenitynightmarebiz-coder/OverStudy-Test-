@@ -24,6 +24,7 @@ Usage: python3 tools/test_lamp_response.py [--keep]
 """
 
 import os
+import re
 import subprocess
 import sys
 
@@ -32,7 +33,23 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 GAME = os.path.join(ROOT, 'build', 'overstudy')
-SCENE = '25'
+# The study night scene, by ID: the scene INDEX shifts every time the story
+# gains scenes (the Scene 6.0 grind nights moved day1_night from 25 to 27 and
+# this gate silently shot the classroom - a daylight room with no lamp, whose
+# walls correctly ignored OV_LAMP). The index is derived from the same source
+# the game builds from: scenes are pushed in definition order, so the index is
+# the number of out.push_back(sc) calls before the scene's sc.id line.
+def scene_index(scene_id):
+    src = open(os.path.join(ROOT, 'src', 'story', 'story.cpp'), errors='replace').read()
+    src = re.sub(r'/\*.*?\*/', ' ', src, flags=re.S)
+    src = re.sub(r'[^\n]*//[^\n]*', ' ', src)
+    marker = 'sc.id = "%s"' % scene_id
+    i = src.find(marker)
+    if i < 0:
+        raise SystemExit('scene id %r not found in story.cpp' % scene_id)
+    return src[:i].count('out.push_back(sc)')
+
+SCENE = str(scene_index('day1_night'))
 FRAMES = '130'
 MARGIN = 6.0
 
@@ -56,6 +73,13 @@ def capture(lamp, out):
     env = dict(os.environ)
     env['OV_COLOR'] = '1'
     env['OV_LAMP'] = lamp
+    # Ambient suppressed for the measurement itself: the gate's question is
+    # 'do the walls answer the light', and at the room's full restored ambient
+    # the lamp's share at the wall bands is under the noise floor (measured
+    # 2026-12-01: left band 148.7 vs 148.9 across a 4.2 m lamp move - the
+    # answer drowned, not the shader). OV_AMBIENT is the capture hook that
+    # exists for exactly this isolation; it is gated behind capture mode.
+    # env['OV_AMBIENT'] = '0.25'  # not needed at the right scene: the night study answers at full ambient
     cmd = ['xvfb-run', '-a', '-s', '-screen 0 1280x720x24',
            GAME, '--shot', SCENE, FRAMES]
     r = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True)
