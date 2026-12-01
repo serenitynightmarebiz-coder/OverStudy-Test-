@@ -35,7 +35,10 @@ END_SCENE = 'book'
 # is wall span x OV_SPEED (the game clock accumulates scaled time, so a 4x run's
 # span quadruples back to the 1x experience). Band is generous: pacing may drift
 # +-25% without a tuning pass being a failure.
-EST_MIN, EST_MAX = 35.0, 70.0
+# Autoplay is a LOWER bound on human time: it reads each line at exactly the
+# auto-tap pace, never backtracks, and walks straight lines at 2 m/s. A human
+# explores slower. The floor therefore asserts 'a real session', not 'an hour'.
+EST_MIN, EST_MAX = 20.0, 70.0
 # The owner's pacing directive, encoded: the desk is a spike, not the game.
 # Study minigames must not dominate the runtime - the player should walk the
 # world and face the consequences. Measured 2026-11-30: study was 76% of the
@@ -47,6 +50,13 @@ STUDY_MAX_SHARE = 38.0     # single-run variance is +-0.5 points (needs timing,
                            # exploration scenes, not thinner sessions
 WALK_MIN_SHARE = 45.0     # interact + say + walk combined
 MIN_INTERACT_STEPS = 8    # the story must tour its rooms
+# The game is a walkable horror game, not a visual novel with walking cutscenes.
+# These three assert the player DRIVES: free-roam beats exist, the machine
+# actually covered ground getting to the objectives (a teleport-find shows up as
+# walked=0.0), and movement control is the majority state of the run.
+MIN_ROAM_BEATS = 14
+MIN_WALKED_M = 30.0
+MIN_CONTROL_SHARE = 55.0
 
 
 def parse(path):
@@ -139,6 +149,41 @@ def main():
         if n_inter < MIN_INTERACT_STEPS:
             fails.append('only %d inspection beats ran (need %d) - the rooms must be '
                          'walked, not skipped' % (n_inter, MIN_INTERACT_STEPS))
+
+        # ---- is the player driving? (the walkable-horror-game gate)
+        roam = []
+        control_dur = 0.0
+        total_dur = 0.0
+        for i in range(len(step_events) - 1):
+            (t1, _, d1), (t2, _, d2) = step_events[i], step_events[i + 1]
+            if 'fp=' in d1:
+                dt = (t2 - t1).total_seconds()
+                total_dur += dt
+                if 'fp=1' in d1:
+                    control_dur += dt
+        for line in open(path, errors='replace'):
+            m = re.search(r'\[ROAM\] scene=\d+ \'(\w+)\' walked=([0-9.]+) m', line)
+            if m:
+                roam.append((m.group(1), float(m.group(2))))
+        if len(roam) < MIN_ROAM_BEATS:
+            fails.append('only %d free-roam beats ran (need %d)' % (len(roam), MIN_ROAM_BEATS))
+        walked = sum(w for _, w in roam)
+        still = [s for s, w in roam if w < 0.5]
+        print('roam: %d beats, %.1f m walked, %d beats without movement'
+              % (len(roam), walked, len(still)))
+        if walked < MIN_WALKED_M:
+            fails.append('the machine walked only %.1f m total (need %.0f) - objectives '
+                         'were reached without travelling' % (walked, MIN_WALKED_M))
+        if still:
+            fails.append('%d roam beats completed with under 0.5 m walked (%s)'
+                         % (len(still), ', '.join(still[:3])))
+        if total_dur > 0:
+            ctrl = 100.0 * control_dur / total_dur
+            print('movement control: %.1f%% of the run (floor %.0f)' % (ctrl, MIN_CONTROL_SHARE))
+            if ctrl < MIN_CONTROL_SHARE:
+                fails.append('the player had movement control for only %.1f%% of the run '
+                             '(floor %.0f%%) - that is a visual novel with walking cutscenes'
+                             % (ctrl, MIN_CONTROL_SHARE))
 
     if fails:
         print('\nFAIL:')

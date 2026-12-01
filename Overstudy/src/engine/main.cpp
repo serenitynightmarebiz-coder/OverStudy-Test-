@@ -222,8 +222,8 @@ void AdvanceStep() {
     const Scene& s = G.scenes[G.sceneIdx];
     if (G.stepIdx < (int)s.steps.size()) {
         const Step& cur = s.steps[G.stepIdx];
-        Log::Event("STEP", "scene=%d step=%d kind=%s", G.sceneIdx, G.stepIdx,
-                   StepKindName(cur.kind));
+        Log::Event("STEP", "scene=%d step=%d kind=%s fp=%d", G.sceneIdx, G.stepIdx,
+                   StepKindName(cur.kind), G.firstPerson ? 1 : 0);
     }
     if (G.stepIdx >= (int)s.steps.size()) {
         // fall off the end -> next scene

@@ -577,7 +577,6 @@ void BuildStory(std::vector<Scene>& out) {
     sc.steps.push_back(Say("At school the board looks sharper than usual. You copy it twice: once for the subject, once for you."));
     sc.steps.push_back(Card("DAY 7", 2.0f));
     sc.steps.push_back(Say("By DAY 7 the pages read like a letter from someone who is angry with you."));
-    sc.steps.push_back(Study(3, 3, false, true, false));
     sc.steps.push_back(Inspect());
     sc.steps.push_back(Card("DAY 8", 1.8f));
     sc.steps.push_back(Say("Your head hurts in the morning now. It hurts in a shape, one small square, right behind the eyes. The shape of the lamp."));
