@@ -710,7 +710,7 @@ static void UpdateStep(float dt) {
             if (g_auto) {
                 static float autoLook = 0.0f;
                 autoLook += dt;
-                const float dwell = Interact::Found() == 0 ? 8.0f : 6.0f;
+                const float dwell = Interact::Found() == 0 ? 10.0f : 8.0f;
                 if (autoLook > dwell) {
                     autoLook = 0.0f;
                     Interact::AutoFind();

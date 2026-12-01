@@ -26,6 +26,11 @@ static int g_focus = -1;
 static float g_promptAlpha = 0.0f;
 static float g_flash = 0.0f;
 static std::string g_flashTitle;
+// The consequence text of the item just inspected, shown as a timed narration
+// line. The text was authored for every hotspot and then never drawn anywhere -
+// the player could tap an object and read nothing but its name.
+static std::string g_foundText;
+static float g_foundT = 0.0f;
 static float g_evidenceT = 0.0f;
 static float g_crossA = 0.0f;
 
@@ -151,6 +156,7 @@ static bool Tap() {
     return IsMouseButtonPressed(MOUSE_LEFT_BUTTON) || TapPressed();
 }
 static void Flash(const std::string& t) { g_flash = 1.0f; g_flashTitle = t; }
+static void Reveal(const Item& it) { g_foundText = it.text; g_foundT = 4.5f; }
 //CHUNK5
 static void Pop(float& v, float d, float max) { v += (d - v) * std::min(1.0f, GetFrameTime() * 8.0f); if (v < 0) v = 0; if (v > max) v = max; }
 void Update(float dt) {
@@ -165,10 +171,12 @@ void Update(float dt) {
     if (hit >= 0 && !g_items[hit].found) g_promptAlpha = 0.85f;
     if (g_flash > 0.01f) g_flash -= GetFrameTime() * 3.0f;
     if (g_crossA > 0.01f) g_crossA -= GetFrameTime() * 2.0f;
+    if (g_foundT > 0) g_foundT -= dt;
     if (Tap() && hit >= 0 && !g_items[hit].found) {
         g_items[hit].found = true;
         g_crossA = 1.0f;
         Flash(g_items[hit].title);
+        Reveal(g_items[hit]);
         Aud::Play(SND_PAGE, 0.55f);
         Log::Event("EVID", "found %d/%d %s", Found(), Total(), g_items[hit].title.c_str());
     }
@@ -182,6 +190,7 @@ void AutoFind() {
         i.found = true;
         g_crossA = 1.0f;
         Flash(i.title);
+        Reveal(i);
         Aud::Play(SND_PAGE, 0.55f);
         Log::Event("EVID", "found %d/%d %s", Found(), Total(), i.title.c_str());
         return;
@@ -235,6 +244,24 @@ void Draw() {
         float w = Gfx::TextW(g_flashTitle.c_str(), 30 * sc, Gfx::fUI);
         float cx = GetScreenWidth() * 0.5f, cy = GetScreenHeight() * 0.78f;
         Gfx::TextC(g_flashTitle.c_str(), Vector2{cx - w * 0.5f, cy}, 30 * sc, Fade(Color{150,220,170,255}, g_flash), Gfx::fUI);
+    }
+    if (g_foundT > 0 && !g_foundText.empty()) {
+        // The consequence, read at narration pace: alpha in fast, out slow,
+        // same colour family as the Say box so inspection and dialogue read
+        // as the same voice.
+        float a = std::min(1.0f, g_foundT * 2.0f);
+        float sc2 = UiSc();
+        std::vector<std::string> lines;
+        Gfx::Wrap(g_foundText, 30 * sc2, Gfx::fNarr,
+                  GetScreenWidth() * 0.72f, lines);
+        float lh = 30 * sc2 * 1.35f;
+        float y = GetScreenHeight() * 0.62f;
+        for (auto& ln : lines) {
+            float w = Gfx::TextW(ln.c_str(), 30 * sc2, Gfx::fNarr);
+            Gfx::TextC(ln.c_str(), Vector2{(GetScreenWidth() - w) * 0.5f, y},
+                       30 * sc2, Fade(Color{232, 226, 214, 255}, a * 0.92f), Gfx::fNarr);
+            y += lh;
+        }
     }
     int n = Total();
     if (n > 0) {

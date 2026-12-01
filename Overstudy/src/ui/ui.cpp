@@ -518,8 +518,8 @@ void UpdateStudy(float dt) {
             // night 4 the words leave while he is still reading (the DrawStudy
             // fade), so a human answers sooner, from what he got.
             const float window = G.study.night >= 4
-                ? std::clamp(6.0f + 0.04f * chars, 7.0f, 11.0f)
-                : std::clamp(7.0f + 0.05f * chars, 8.0f, 13.0f);
+                ? std::clamp(5.5f + 0.04f * chars, 6.5f, 10.0f)
+                : std::clamp(6.5f + 0.05f * chars, 7.5f, 12.0f);
             if (autoT > window) {
                 autoT = 0.0f;
                 confirm = true;
