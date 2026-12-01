@@ -966,7 +966,7 @@ static void DrawSceneUI() {
         Gfx::TextC(buf, Vector2{ (GetScreenWidth() - w) * 0.5f, GetScreenHeight() * 0.56f },
                    size, Fade(Color{190, 60, 54, 255}, a), Gfx::fUI);
     }
-    if (st.kind == ST_WALK && G.hintAlpha > 0.01f) {
+    if (st.kind == ST_WALK || st.kind == ST_INTERACT && G.hintAlpha > 0.01f) {
         float sc = UiScale();
         float w = Gfx::TextW(G.hint.c_str(), 26 * sc, Gfx::fNarr);
         Gfx::TextC(G.hint.c_str(),
