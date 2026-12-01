@@ -44,10 +44,10 @@ shot 3  300 auditorium
 # the post-jump race blows past it in under three frames, so OV_ROOM pins the room
 # and OV_CAM stands in the sodium lamp's pool looking down the road.
 shot 12 60  street "" "-1.6,1.58,1.5,-1.6,1.15,-13.0" 8
-shot 18 300 stairwell
-shot 20 300 rooftop
-shot 23 300 classroom
-shot 25 300 study_night "" "1.60,1.35,1.40,-0.40,1.05,-1.60"
+shot 20 300 stairwell
+shot 22 300 rooftop
+shot 25 300 classroom
+shot 27 300 study_night "" "1.60,1.35,1.40,-0.40,1.05,-1.60"
 
 python3 - "$OUT" <<'PY'
 import os, sys

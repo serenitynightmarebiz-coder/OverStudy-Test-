@@ -63,9 +63,19 @@ text intact (`--validate`: `verbatim blocks found: 24/24`). MATCH.
 
 ### Section 6 — Part 2
 `part2`, `part2b`, `confession`, `day40`, `day47`, `book` exist and are
-reachable (`reachable: 26/26 unreachable=0 deadEnds=0`). Black and white from
-the first Part 2 frame, 8 forced overrides, confession on a stairwell, FAIL
-card, rooftop cut on the half-word, black hold, book. MATCH.
+reachable (`reachable: 28/28 unreachable=0 deadEnds=0`). Black and white from
+the first Part 2 frame, forced overrides A LOT (10 in Part 2 after the Scene
+6.0 grind nights), confession on a stairwell, FAIL card, rooftop cut on the
+half-word, black hold, book. MATCH.
+
+**Scene 6.0 addition (2026-12-01, owner-sanctioned pacing work):** two grind
+scenes (`day19`, `day22`, days 19-23) slot between Day 18's results and Part
+2's DAY 24 breakfast - the stretch the dated scenes skipped. They escalate
+existing systems only (study nights at director intensity, forced overrides
+inside breakfast/class/sleep/mirror moments), per Scene 6.0's own rule:
+"escalate the existing ones rather than inventing new plot". The connective
+prose in those scenes and the phase-escalated hotspot texts are new authored
+lines in the established voice, flagged here for the owner's review.
 
 ### Section 7 — core mechanics
 | # | Mechanic | Evidence | Verdict |

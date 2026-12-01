@@ -9,7 +9,7 @@ Run order (fast first):
 
 ```sh
 cd Overstudy
-./build/overstudy --validate            # story: verbatim 24/24, reachable 26/26
+./build/overstudy --validate            # story: verbatim 24/24, reachable 28/28
 python3 tools/roomcheck.py              # furniture fits, no interpenetration
 python3 tools/test_face_normals.py      # 70/70 faces face the viewer
 python3 tools/test_ship_set.py          # APK ships exactly what the game can load
@@ -38,6 +38,10 @@ CI runs the first four on every push (`.github/workflows/build.yml`).
 | `person_teacher_2.glb` never generated (2bb87db) | no teacher in day-1 morning + all office beats | `test_ship_set.py` (missing) | REACHABLE BUT NOT SHIPPED |
 | 83 unreachable models shipped (2bb87db) | 3.56 MB dead APK weight | `test_ship_set.py` (dead) | 83 × SHIPPED BUT NEVER LOADABLE |
 | wardrobe/coat-hook interpenetration (1eb60ef) | models colliding | `roomcheck.py` | 0.28 m too close → FAIL |
+| ST_INTERACT had no handler (2026-12-01) | every Inspect() step silently no-oped; the exploration system was fully built and never wired | `test_playthrough.py` (MIN_INTERACT_STEPS) | 0 interact steps → FAIL, then 12+ |
+| study dominated the runtime 76% (2026-12-01) | the desk was the game, not a spike | `test_playthrough.py` (STUDY_MAX_SHARE) | 76% → FAIL, then 35.3% |
+| lamp gate shot the wrong scene (2026-12-01) | scene renumber moved day1_night 25→27; the gate measured a daylight classroom | `test_lamp_response.py` (scene_index from source) | +0.0 → FAIL, then +35.2/+9.1 |
+| hotspot text never drawn (2026-12-01) | players tapped objects and read nothing but a name | vision review (cin_study_night) | no text → Reveal() narration |
 
 ## Known gaps (fixed bugs with no gate)
 
@@ -59,3 +63,17 @@ CI runs the first four on every push (`.github/workflows/build.yml`).
   declaration; the gate fails on undeclared scenes by design.
 - A new room shell needs an entry in `ShellGlbName()` AND `roomcheck.py` bounds
   (`World::RoomBounds`).
+
+## Drift-watch additions (2026-12-01)
+
+- **Scene indices shift with every story edit.** Any tool that hardcodes a
+  `--shot N` scene number will silently capture the wrong room (the lamp gate
+  shot a classroom for a week). Derive indices from `src/story/story.cpp` the
+  way `test_lamp_response.py::scene_index` does; `tools/shots.sh` is reindexed
+  the same way.
+- **Autoplay estimates are game-clock based.** `END clock=` in the AUTO log is
+  the 1x duration regardless of OV_SPEED; the gate multiplies wall span by
+  speed only because the log lacks the clock line.
+- **A vision pass is part of the art gates.** roomcheck cannot see a radio that
+  reads as a mug, or a chair seam; the cinematic set is reviewed by a vision
+  model after every layout or prop change (3 reads spent on the radio alone).

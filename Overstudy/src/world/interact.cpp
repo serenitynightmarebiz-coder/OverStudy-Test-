@@ -309,7 +309,7 @@ void BuildRoom(RoomId r, int phase) {
                      "The clock reads 03:17. It has read 03:17 for nine days.",
                      "You stopped winding the clock. The timetable keeps the time now."),
                 0, false);
-            Add(r, "radio",   0.45f, 0.74f, -1.80f, 0.14f, "the radio",
+            Add(r, "radio",   0.26f, 0.74f, -1.68f, 0.18f, "the radio",
                 pick(phase,
                      "A radio on the desk. It is off. Nobody has turned it on since the ceremony.",
                      "The radio is off. The news would only be about exams anyway.",

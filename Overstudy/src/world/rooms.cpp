@@ -443,7 +443,7 @@ static void RoomStudy(float t) {
     // the middle of every study frame was a silhouette and measured 22 against
     // the reference's 41 no matter how the room was lit. Procedural, because the
     // pack chair has no light variant and its silhouette is what was wrong.
-    Chair(Vector3{ -0.22f, 0.0f, -0.96f }, 0.0f, C(152, 134, 108));
+    Chair(Vector3{ -0.38f, 0.0f, -0.96f }, 0.0f, C(152, 134, 108));   // nudged off the desk edge: the capture showed the chair back butting the desk
     // The room the player spends the most steps in read as plaster and a bed
     // once the shells stopped baking their own furniture. Rug, floor papers, a
     // wash basket and a bedside table restore the density without inventing a
