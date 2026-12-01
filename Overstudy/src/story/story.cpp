@@ -175,6 +175,7 @@ void BuildStory(std::vector<Scene>& out) {
     sc.steps.push_back(Fade(0.0f, 1.2f));
     sc.steps.push_back(Say("In school a suprise test is done by the professor and you begin to write the paper since you studied for this but you realise something..."));
     sc.steps.push_back(Say("You remember the answers but you have forgotten alot of the points"));
+    sc.steps.push_back(Inspect());
     sc.steps.push_back(Study(3, 1, true, false, false));   // recall test: answers known, points gone
     sc.steps.push_back(Say("which after being corrected you find out you lost alot but still no one could top your score"));
     sc.steps.push_back(Marks(94, 6));
@@ -190,6 +191,7 @@ void BuildStory(std::vector<Scene>& out) {
     sc.steps.push_back(Fade(0.0f, 1.2f));
     sc.steps.push_back(Say("After class ends you walk to the teacher's office"));
     sc.steps.push_back(WalkTo(Vector3{ 0.0f, 0.0f, 0.30f }, "Walk into the office"));
+    sc.steps.push_back(Inspect());
     sc.steps.push_back(Say("the teacher asks you what happened to your marks and you answer truthfully"));
     sc.steps.push_back(Say("the teacher seems impressed by your effort of study but mentions one thing"));
     sc.steps.push_back(Say("do not study too hard to deprive yourself or you'll understand the consequences of it.", "TEACHER"));
@@ -292,6 +294,7 @@ void BuildStory(std::vector<Scene>& out) {
     sc.steps.push_back(Card("DAY 12", 2.0f));
     sc.steps.push_back(Say("You're in school writing the school exam and you sit with fear..."));
     sc.steps.push_back(Say("The hall is so quiet you can hear nine pens and one clock and your own blood."));
+    sc.steps.push_back(Inspect());
     sc.steps.push_back(Study(5, 3, false, true, false));   // vignette is born here
     sc.steps.push_back(Say("You realise you're unable to think clearly and you have started seeing and hearing things like someone calling your name or imagining something and you tend to blank out..."));
     sc.steps.push_back(Say("You finish the exam with you missing alot of things but you want to get back home so you go home..."));
@@ -309,6 +312,7 @@ void BuildStory(std::vector<Scene>& out) {
     sc.steps.push_back(Room(ROOM_TUITION));
     sc.steps.push_back(Fade(1.0f, 0.4f));
     sc.steps.push_back(Card("DAY 16", 2.2f));
+    sc.steps.push_back(Inspect());
     sc.steps.push_back(Fade(0.0f, 1.2f));
     sc.steps.push_back(Say("Day 16: Your parents found out about you skipping tution and have decided to instead send you to tution by themselves"));
     sc.steps.push_back(Say("and you're in tution and she sends you back home.."));
@@ -332,6 +336,7 @@ void BuildStory(std::vector<Scene>& out) {
     sc.steps.push_back(Room(ROOM_TUITION));
     sc.steps.push_back(Fade(1.0f, 0.4f));
     sc.steps.push_back(Card("DAY 18", 2.2f));
+    sc.steps.push_back(Inspect());
     sc.steps.push_back(Fade(0.0f, 1.2f));
     sc.steps.push_back(Say("You go to tution and you can't focus your mind wanders somewhere else and you keep on thinking about something..."));
     sc.steps.push_back(Say("Words are moving in the book but you just want to get over with this..."));
@@ -352,6 +357,7 @@ void BuildStory(std::vector<Scene>& out) {
     sc.steps.push_back(Room(ROOM_STAFF));
     sc.steps.push_back(Fade(0.0f, 1.4f));
     sc.steps.push_back(Card("DAY 18", 2.2f));
+    sc.steps.push_back(Inspect());
     sc.steps.push_back(Say("The day has arrived and your parents have come to school to collect your exam results"));
     sc.steps.push_back(Say("however they are more shocked by what the marks were and the teacher said..."));
     sc.steps.push_back(Marks(70, 30));
@@ -408,7 +414,6 @@ void BuildStory(std::vector<Scene>& out) {
     sc.steps.push_back(Say("In class the teacher writes an example on the board. You copy it twice: once for the subject, once for you."));
     sc.steps.push_back(Choice("A: Put your hand up", "B: Copy it a third time", 19, 19, true));
     sc.steps.push_back(Say("You copied it a third time. The board waited. The board is patient."));
-    sc.steps.push_back(Study(4, 5, false, true, true));
     sc.steps.push_back(Card("DAY 21", 1.8f));
     sc.steps.push_back(Say("The doorway person is back. You do not look up this time. Looking up is how it learns you."));
     sc.steps.push_back(Wait(1.6f));
@@ -416,7 +421,8 @@ void BuildStory(std::vector<Scene>& out) {
     sc.steps.push_back(Study(4, 5, false, true, true));
     sc.steps.push_back(Wait(1.2f));
     sc.steps.push_back(Fade(1.0f, 2.0f));
-    sc.steps.push_back(Step{ ST_END, "", "", "", 18, 0, 0 });   // -> day22    sc.steps.push_back(Inspect());
+    sc.steps.push_back(Inspect());
+    sc.steps.push_back(Step{ ST_END, "", "", "", 18, 0, 0 });   // -> day22
 
     out.push_back(sc);
 
@@ -438,7 +444,6 @@ void BuildStory(std::vector<Scene>& out) {
     sc.steps.push_back(Say("There is a test tomorrow. You have known for a week. Knowing and studying stopped being the same size days ago."));
     sc.steps.push_back(Choice("A: Sleep", "B: One more hour", 19, 19, true));
     sc.steps.push_back(Say("One more hour became three. The lamp did not flicker once. It is the only thing in the house that never gets tired."));
-    sc.steps.push_back(Study(4, 5, false, true, true));
     sc.steps.push_back(Say("Tomorrow there is a breakfast where nobody will mention the results, and a desk, and the hours in between."));
     sc.steps.push_back(Wait(1.4f));
     sc.steps.push_back(Fade(1.0f, 2.2f));
@@ -507,6 +512,7 @@ void BuildStory(std::vector<Scene>& out) {
     sc.steps.push_back(Room(ROOM_STAFF));
     sc.steps.push_back(Fade(0.0f, 1.6f));
     sc.steps.push_back(Card("DAY 40", 2.2f));
+    sc.steps.push_back(Inspect());
     sc.steps.push_back(Say("The paper is put down in front of you. One red mark."));
     sc.steps.push_back(Marks(38, 62));
     sc.steps.push_back(Doodle(2, 0.26f));   // 10th grade!! in crayon, over the FAIL

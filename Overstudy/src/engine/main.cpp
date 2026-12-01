@@ -128,6 +128,11 @@ static const char* StepKindName(StepKind k) {
     }
 }
 
+// Metres walked during the current roam beat. The playthrough gate reads the
+// per-beat ROAM log lines: a machine that reaches the objectives without
+// covering ground is a teleport, not a walk, and this is what proves otherwise.
+static float g_roamWalked = 0.0f;
+
 // ---------------------------------------------------------------- scene flow
 static void PlacePlayer(RoomId room, bool keepFirstPerson);
 
@@ -259,17 +264,19 @@ void AdvanceStep() {
             G.choiceLock = 0;
             break;
         case ST_INTERACT:
-            // The search beat: walk the room, look at what matters. The hotspot
-            // set is the room's own furniture with its consequence text - the
-            // system was built for exactly this and then never wired in, so
-            // every Inspect() step silently no-oped and the game skipped its
-            // own exploration. The text escalates with the story phase: the
-            // same clock reads differently on day 2 and on day 40.
+            // The search beat, for real this time: the player's own legs and
+            // eyes. Spawn where the room puts a player, hand over the camera
+            // (WASD / left-side joystick, drag to look), and make them walk to
+            // what matters. The first cut of this step kept the cinematic rig
+            // and auto-found items from a fixed camera - which is exactly how
+            // the game became a visual novel with walking cutscenes.
             G.firstPerson = true;
-            G.hint = st.text.empty() ? "Look around." : st.text;
+            PlacePlayer((RoomId)s.room, true);   // spawn + bounds + face the room's focus
+            G.hint = st.text.empty() ? "WASD / left side: walk   .   drag: look   .   tap what matters" : st.text;
             G.hintAlpha = 1.0f;
             Interact::BuildRoom((RoomId)s.room, InteractPhase(s.id));
             Interact::ResetFound();
+            g_roamWalked = 0.0f;
             break;
         case ST_STUDY: {
             StudyConfig c;
@@ -703,20 +710,62 @@ static void UpdateStep(float dt) {
             UpdateStudy(dt);
             break;
         case ST_INTERACT: {
+            // The player walks (same movement the rest of the game uses) and
+            // aims; the ray-pick does the rest. Autoplay must walk TOO - it
+            // steers to each objective at the player's own speed and taps only
+            // in range, so a green playthrough run is a machine proof that the
+            // game is walkable, not a slideshow with a timer.
+            const Vector3 roamPrev = G.walk.pos;
+            UpdateWalk(dt);
             Interact::Update(dt);
-            // Autoplay inspects like a person: the first find waits 8 game-
-            // seconds (walk in, orient), each next one 6 (walk over, read) -
-            // the estimate counts the looking and the crossing.
             if (g_auto) {
-                static float autoLook = 0.0f;
-                autoLook += dt;
-                const float dwell = Interact::Found() == 0 ? 10.0f : 8.0f;
-                if (autoLook > dwell) {
-                    autoLook = 0.0f;
-                    Interact::AutoFind();
+                static float aimT = 0.0f;
+                const auto& items = Interact::Items();
+                int best = -1;
+                float bd = 1e9f;
+                for (int i = 0; i < (int)items.size(); i++) {
+                    if (items[i].found) continue;
+                    float dx = items[i].pos.x - G.walk.pos.x;
+                    float dz = items[i].pos.z - G.walk.pos.z;
+                    float d = sqrtf(dx * dx + dz * dz);
+                    if (d < bd) { bd = d; best = i; }
+                }
+                static float stuckT = 0.0f;
+                stuckT = (G.stepT > 15.0f) ? stuckT + dt : 0.0f;
+                if (stuckT > 5.0f) {
+                    stuckT = 0.0f;
+                    Log::Event("ROAM", "STUCK scene=%d t=%.0f pos=(%.2f,%.2f) best=%d dist=%.2f found=%d/%d",
+                               G.sceneIdx, G.stepT, G.walk.pos.x, G.walk.pos.z, best,
+                               best >= 0 ? sqrtf((items[best].pos.x-G.walk.pos.x)*(items[best].pos.x-G.walk.pos.x)
+                                                +(items[best].pos.z-G.walk.pos.z)*(items[best].pos.z-G.walk.pos.z)) : -1.0f,
+                               Interact::Found(), Interact::Total());
+                }
+                if (best >= 0) {
+                    float dx = items[best].pos.x - G.walk.pos.x;
+                    float dz = items[best].pos.z - G.walk.pos.z;
+                    G.walk.yaw = atan2f(dx, dz);            // face the objective
+                    if (bd > 1.7f) {
+                        // walk at the player's own speed, clamped to the room
+                        float sy = sinf(G.walk.yaw), cy = cosf(G.walk.yaw);
+                        G.walk.pos.x += sy * 2.0f * dt;
+                        G.walk.pos.z += cy * 2.0f * dt;
+                        G.walk.pos.x = std::max(G.walk.boundsMin.x, std::min(G.walk.boundsMax.x, G.walk.pos.x));
+                        G.walk.pos.z = std::max(G.walk.boundsMin.y, std::min(G.walk.boundsMax.y, G.walk.pos.z));
+                        aimT = 0.0f;
+                    } else {
+                        aimT += dt;                          // in range: aim, then inspect
+                        if (aimT > 0.8f) { aimT = 0.0f; Interact::AutoFind(); }
+                    }
                 }
             }
-            if (Interact::Complete(st.i0)) AdvanceStep();
+            { float ddx = G.walk.pos.x - roamPrev.x, ddz = G.walk.pos.z - roamPrev.z;
+              g_roamWalked += sqrtf(ddx * ddx + ddz * ddz); }
+            if (Interact::Complete(st.i0)) {
+                Log::Event("ROAM", "scene=%d '%s' walked=%.1f m found=%d/%d",
+                           G.sceneIdx, G.scenes[G.sceneIdx].id.c_str(),
+                           g_roamWalked, Interact::Found(), Interact::Total());
+                AdvanceStep();
+            }
             break;
         }
         case ST_MARKS:

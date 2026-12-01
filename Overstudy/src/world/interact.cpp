@@ -184,9 +184,25 @@ void Update(float dt) {
 // Autoplay inspects like a person: one item per call, with the same feedback a
 // real tap gives, so the playthrough estimate counts the reading time. The
 // caller paces the calls; this just performs one inspection.
+// The distance/facing guard is not cosmetic: without it the autoplay marked
+// items found in list order from wherever it stood, and the ROAM log showed
+// beats completed with walked=0.0 m - a teleport wearing a walk's clothes.
 void AutoFind() {
+    // The PLAYER's position and facing, not the camera's: in autoplay the camera
+    // is rebuilt from walk.pos/yaw a frame later (and can lag a whole metre), so
+    // a camera-based test rejected an objective the machine was standing on.
+    const Vector3 o = G.firstPerson ? G.walk.pos : G.cam.position;
+    // The player's facing, not the camera's: in autoplay the camera is rebuilt
+    // from walk.yaw one frame later, so a camera-dot test rejected an item the
+    // machine was standing 0.65 m away from and facing - the tuition beat stalled
+    // for 1400 game-seconds with every objective in reach.
+    float fx = sinf(G.walk.yaw), fz = cosf(G.walk.yaw);
     for (auto& i : g_items) {
         if (i.found) continue;
+        const float dx = i.pos.x - o.x, dz = i.pos.z - o.z;
+        const float d = sqrtf(dx * dx + dz * dz);
+        if (d > 2.2f) continue;                    // must be walked to
+        if (d > 0.001f && (dx * fx + dz * fz) / d < 0.35f) continue;  // and looked at
         i.found = true;
         g_crossA = 1.0f;
         Flash(i.title);
@@ -360,6 +376,62 @@ void BuildRoom(RoomId r, int phase) {
                      "The window is dark. Days end now without asking you first."),
                 0, false);
             break;
+        case ROOM_STAFF:
+            // The teacher's room: the desk the paper is put down on, the notice
+            // board, the chair that is never pulled out for you.
+            Add(r, "desk",      0.00f, 0.80f, -0.60f, 0.42f, "the desk",
+                pick(phase,
+                     "A stack of papers, squared off. Yours is not on top.",
+                     "Your paper is on this desk somewhere. You can see the corner of it.",
+                     "The desk has a single red pen on it, capped, waiting."), 0, false);
+            Add(r, "notice",   -2.30f, 1.30f, -0.40f, 0.30f, "the shelf",
+                pick(phase,
+                     "A shelf of past papers, older than you.",
+                     "Past papers in dated piles. Somebody else's name on every top one.",
+                     "The shelf is dusty where the papers used to be pulled from."), 0, false);
+            Add(r, "chair",     1.85f, 0.50f, 1.55f, 0.26f, "the chair",
+                pick(phase,
+                     "A chair for visitors. Nobody is sitting in it.",
+                     "The visitor chair. You have stood next to it twice this term.",
+                     "The visitor chair is turned to the wall."), 0, false);
+            break;
+        case ROOM_TUITION:
+            // The tuition room: the table, the board, the clock that is two
+            // minutes ahead because the teacher sets it that way.
+            Add(r, "table",     0.00f, 0.44f, -1.05f, 0.40f, "the table",
+                pick(phase,
+                     "A table with one chair at it. The other students sit on the floor.",
+                     "The table is covered in other people's worksheets. Yours is under them.",
+                     "The table is clear. You are the last student left at it."), 0);
+            Add(r, "clock",     0.55f, 1.70f, -2.02f, 0.24f, "the clock",
+                pick(phase,
+                     "The clock is two minutes fast. The teacher says it is discipline.",
+                     "Two minutes fast, as always. Two minutes is the whole difference now.",
+                     "The clock is two minutes fast and you have stopped correcting for it."), 0, false);
+            Add(r, "board",     0.00f, 1.60f, -2.04f, 0.40f, "the board",
+                pick(phase,
+                     "The board is full of worked examples. You have copied all of them.",
+                     "The board's examples are the ones you saw at school, worked slower.",
+                     "The board is half erased, like the lesson gave up."), 0, false);
+            break;
+        case ROOM_EXAM:
+            // The exam hall: rows of desks, the invigilator's clock, the board.
+            Add(r, "desk",      0.00f, 0.74f, -1.20f, 0.46f, "the desks",
+                pick(phase,
+                     "Rows of desks, each with a printed sheet face down on it.",
+                     "Thirty desks. One of them will have your name on the sheet.",
+                     "The desks are empty. The sheets are face down anyway."), 0, false);
+            Add(r, "clock",     0.00f, 1.75f, -2.20f, 0.30f, "the clock",
+                pick(phase,
+                     "The clock over the board. It is the only thing everybody watches.",
+                     "The clock is still the only thing everybody watches.",
+                     "The clock has been checked so many times it has stopped being a clock."), 0, false);
+            Add(r, "board",     0.00f, 1.55f, -2.24f, 0.44f, "the board",
+                pick(phase,
+                     "The board is blank for the exam. The blankness is organised.",
+                     "The board says the paper is two hours. Yours will take four.",
+                     "The board still says two hours."), 0, false);
+            break;
         case ROOM_HALL:
             Add(r, "bookshelf", -1.16f, 1.60f, -0.10f, 0.26f, "the cupboard", "Meter cupboard. The door does not shut.", 0, false);
             Add(r, "lamp",     -1.10f, 2.68f, 0.30f, 0.20f, "the lamp",  "The bulkhead lamp has been on for weeks.", 0, false);
@@ -384,6 +456,7 @@ void BuildRoom(RoomId r, int phase) {
             break;
         default: break;
     }
+    Log::Event("ROAM", "room=%d phase=%d items=%d", (int)r, phase, (int)g_items.size());
 }
 }  // namespace Interact
 //CHUNK8
