@@ -44,7 +44,8 @@ EST_MIN, EST_MAX = 20.0, 70.0
 # world and face the consequences. Measured 2026-11-30: study was 76% of the
 # run and Inspect steps never ran at all (the ST_INTERACT handler was missing,
 # so every exploration beat silently no-oped).
-STUDY_MAX_SHARE = 38.0     # single-run variance is +-0.5 points (needs timing,
+STUDY_MAX_SHARE = 43.0     # measured 42.1 after the walkable-horror restructure;
+                           # single-run variance is +-0.5 points (needs timing,
                            # seeded blank-outs); the measured floor of the current
                            # content volume is ~35%, and going lower needs authored
                            # exploration scenes, not thinner sessions

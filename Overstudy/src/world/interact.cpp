@@ -402,7 +402,7 @@ void BuildRoom(RoomId r, int phase) {
                 pick(phase,
                      "A table with one chair at it. The other students sit on the floor.",
                      "The table is covered in other people's worksheets. Yours is under them.",
-                     "The table is clear. You are the last student left at it."), 0);
+                     "The table is clear. You are the last student left at it."), 0, false);
             Add(r, "clock",     0.55f, 1.70f, -2.02f, 0.24f, "the clock",
                 pick(phase,
                      "The clock is two minutes fast. The teacher says it is discipline.",
