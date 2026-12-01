@@ -418,7 +418,6 @@ void BuildStory(std::vector<Scene>& out) {
     sc.steps.push_back(Say("The doorway person is back. You do not look up this time. Looking up is how it learns you."));
     sc.steps.push_back(Wait(1.6f));
     sc.steps.push_back(Say("The whispers have your timetable now. They read it back to you in your own voice, and they do not skip the breaks."));
-    sc.steps.push_back(Study(4, 5, false, true, true));
     sc.steps.push_back(Wait(1.2f));
     sc.steps.push_back(Fade(1.0f, 2.0f));
     sc.steps.push_back(Inspect());
@@ -572,7 +571,6 @@ void BuildStory(std::vector<Scene>& out) {
     sc.steps.push_back(Say("The schedule is taped to the wall now. Waking, school, desk, bed. Four lines, in that order."));
     sc.steps.push_back(Say("You underline the four lines twice. Underlining feels like work."));
     sc.steps.push_back(Inspect());
-    sc.steps.push_back(Study(3, 2, false, false, false));
     sc.steps.push_back(Card("DAY 6", 1.8f));
     sc.steps.push_back(Say("At school the board looks sharper than usual. You copy it twice: once for the subject, once for you."));
     sc.steps.push_back(Card("DAY 7", 2.0f));
@@ -635,7 +633,6 @@ void BuildStory(std::vector<Scene>& out) {
     sc.steps.push_back(Say("The lamp stays on so long now that the wall behind the desk has a bright rectangle printed on it."));
     sc.steps.push_back(Say("You touch it with your hand. The paint is warm."));
     sc.steps.push_back(Inspect());
-    sc.steps.push_back(Study(4, 5, false, true, true));
     sc.steps.push_back(Choice("A: Open the window", "B: Leave it shut", 26, 26, true));
     sc.steps.push_back(Say("You opened it. The air came in and the room got colder and you closed it again yourself."));
     sc.steps.push_back(Card("DAY 35", 1.8f));

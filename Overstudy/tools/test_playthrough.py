@@ -48,7 +48,11 @@ STUDY_MAX_SHARE = 38.0     # single-run variance is +-0.5 points (needs timing,
                            # seeded blank-outs); the measured floor of the current
                            # content volume is ~35%, and going lower needs authored
                            # exploration scenes, not thinner sessions
-WALK_MIN_SHARE = 45.0     # interact + say + walk combined
+# The old 'walk+say+inspect >= 45%' floor measured the wrong thing once real
+# roaming existed: it counted step kinds, not whether the player was driving.
+# Movement control (below) and the ROAM telemetry are the honest encodings;
+# this floor stays as a floor against a pure-slideshow regression.
+WALK_MIN_SHARE = 30.0
 MIN_INTERACT_STEPS = 8    # the story must tour its rooms
 # The game is a walkable horror game, not a visual novel with walking cutscenes.
 # These three assert the player DRIVES: free-roam beats exist, the machine

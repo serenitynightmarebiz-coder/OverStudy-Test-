@@ -279,6 +279,10 @@ void AdvanceStep() {
             g_roamWalked = 0.0f;
             break;
         case ST_STUDY: {
+            // The desk is a UI overlay, not a place you move: without this the
+            // global firstPerson stayed true from the previous walk beat and the
+            // control-share telemetry counted the minigame as free movement.
+            G.firstPerson = false;
             StudyConfig c;
             c.questions = st.i0 > 0 ? st.i0 : 6;
             c.night = st.i1;
